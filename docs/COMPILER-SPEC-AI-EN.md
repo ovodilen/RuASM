@@ -1,11 +1,14 @@
 # RUASM Compiler Specification for AI Agents
 
+> **Current normative snapshot:** RUASM 1.11.5 repair snapshot, feature schema v30. For exact accepted forms, Statement IR v4 and current limits, use gent/AGENT-CONTRACT-0.30.md and spec/RUASM-LANGUAGE-SPEC-0.30.md; the running --features=json output remains authoritative.
+
+
 **Document version:** 1.0  
 **Compiler baseline:** RUASM 1.11.5  
-**Feature contract:** schema 29  
+**Feature contract:** schema 30  
 **Target architecture:** x86-64  
-**Output:** flat binary, maximum 65,536 bytes  
-**Normative machine-readable companion:** [`spec/contracts/ruasm-features-v29.example.json`](../spec/contracts/ruasm-features-v29.example.json)
+**Output:** flat binary, maximum 4,194,304 bytes  
+**Normative machine-readable companion:** [`spec/contracts/ruasm-features-v30.example.json`](../spec/contracts/ruasm-features-v30.example.json)
 
 ## 1. Purpose and conformance
 
@@ -22,7 +25,7 @@ Precedence of information:
 3. This document explains the intended interaction and stable behavior for version 1.11.5.
 4. Examples are illustrative and are not an extension of the accepted grammar.
 
-If the executable reports a different feature schema, the agent MUST stop applying schema-29 assumptions and inspect the new manifest.
+If the executable reports a different feature schema, the agent MUST stop applying schema-30 assumptions and inspect the new manifest.
 
 ## 2. Distribution artifacts
 
@@ -43,7 +46,7 @@ The Linux binary can compile both translation units: it rebuilds the Linux compi
 Input: one source file containing one RUASM program.  
 Output: one raw byte stream.  
 Target ISA: x86-64 long mode.  
-Maximum output: 65,536 bytes.
+Maximum output: 4,194,304 bytes.
 
 Labels and `equ` declarations do not emit bytes. Data directives and instructions emit bytes in source order after symbol/layout resolution. RUASM does not create sections, symbol tables for an object file, relocations, import tables for the user's program, or a linker script. It does not call the operating system's compiler or assembler to produce output.
 
@@ -81,7 +84,7 @@ Supported command families:
 | Human version | `--version` | Prints product and version. |
 | Version contract | `--version=json` | Prints schema-1 JSON identity, host, target, self-hosted flag, and output format. |
 | Human capabilities | `--features` | Prints the feature summary. |
-| Machine capabilities | `--features=json` | Prints the complete schema-29 feature manifest. |
+| Machine capabilities | `--features=json` | Prints the complete schema-30 feature manifest. |
 | Validation only | `input.asm --check` | Parses and validates without publishing a binary. |
 | JSON validation | `input.asm --check --diagnostics=json` | Validation with structured diagnostics on standard error. |
 | Compilation | `input.asm -o output.bin` | Emits a flat binary. |
@@ -120,7 +123,7 @@ Run:
 ./bin/linux-x86_64/ruasm --features=json > features.json
 ```
 
-The response uses schema 29. Its top-level fields are:
+The response uses schema 30. Its top-level fields are:
 
 | Field | Meaning |
 |---|---|
@@ -147,7 +150,7 @@ The presence of a mnemonic in `mnemonics` does not mean every architectural form
 Use the shipped schemas:
 
 - `spec/contracts/ruasm-version-v1.schema.json`
-- `spec/contracts/ruasm-features-v29.schema.json`
+- `spec/contracts/ruasm-features-v30.schema.json`
 - `spec/contracts/ruasm-diagnostic-v1.schema.json`
 
 Example responses are snapshots from the Linux binary in this package. For another host build, query the executable itself; the `host` field is expected to differ.
@@ -158,13 +161,13 @@ The current feature contract reports:
 
 | Resource | Limit / policy |
 |---|---:|
-| Source bytes | 196,607 maximum |
+| Source bytes | 1,048,575 maximum |
 | Physical line bytes | 4,095 maximum |
 | Token bytes | 65 maximum |
 | Symbols | 1,024 maximum |
-| Output bytes | 65,536 maximum |
+| Output bytes | 4,194,304 maximum |
 | Layout stabilization | 2,048 maximum iterations |
-| Statements | 196,607 maximum records |
+| Statements | 1,048,575 maximum records |
 | Source case | Case-sensitive |
 | Statements per physical line | Exactly one |
 
@@ -245,7 +248,7 @@ Stable diagnostic codes include:
 | `E_DUPLICATE_SYMBOL` | Duplicate label/EQU declaration. |
 | `E_UNDEFINED_SYMBOL` | Unresolved symbol. |
 | `E_SYMBOL_LIMIT` | More than 1,024 symbols. |
-| `E_OUTPUT_LIMIT` | More than 65,536 output bytes. |
+| `E_OUTPUT_LIMIT` | More than 4,194,304 output bytes. |
 | `E_EQU_CYCLE` | Cyclic EQU dependency. |
 
 The schema-1 diagnostic object has required fields `code` and `message`, and optional `line` and `column`. Source locations are 1-based. A diagnostic without a source location may use `line: 0` and `column: null`.

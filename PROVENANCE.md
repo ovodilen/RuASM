@@ -1,5 +1,7 @@
 # RUASM 1.11.5 — происхождение и воспроизводимость
 
+> **Public package snapshot (2026-11-29):** the binaries and sources in this repository are RUASM 1.11.5 repair-snapshot artifacts with feature schema v30, Statement IR v4, a 1,048,575-byte source limit and a 4,194,304-byte output limit. The current compiler and source hashes are recorded in `SHA256SUMS`. This compact public package intentionally does not include the private transition seed or the full historical qualification workspace; it is not, by itself, the complete bootstrap-evidence archive.
+
 Этот файл описывает проверяемые свойства опубликованного комплекта. Он не заменяет полную историю разработки, квалификационные протоколы или юридическое заключение.
 
 ## Состав исходников

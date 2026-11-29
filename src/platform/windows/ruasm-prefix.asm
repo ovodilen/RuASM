@@ -6,7 +6,6 @@ db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,80,69,0,0,100,134,1,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,240,0,35,0
-optional_header:
 db 11,2,1,0,((size_of_raw>>0)&255),((size_of_raw>>8)&255),((size_of_raw>>16)&255),((size_of_raw>>24)&255),0,0,0,0,0,0,9,0,(((win_entry-section_start+0x1000)>>0)&255),(((win_entry-section_start+0x1000)>>8)&255),(((win_entry-section_start+0x1000)>>16)&255),(((win_entry-section_start+0x1000)>>24)&255),0,16,0,0
 db ((0x400000>>0)&255),((0x400000>>8)&255),((0x400000>>16)&255),((0x400000>>24)&255),((0x400000>>32)&255),((0x400000>>40)&255),((0x400000>>48)&255),((0x400000>>56)&255),0,16,0,0,0,2,0,0,6,0,0,0,1,0,0,0
 db 6,0,0,0,0,0,0,0,((size_of_image>>0)&255),((size_of_image>>8)&255),((size_of_image>>16)&255),((size_of_image>>24)&255),0,2,0,0,0,0,0,0,3,0,0,1
@@ -17,7 +16,6 @@ db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,(((iat_k32-section_start+0x1000)>>0)&255),(((iat_k32-section_start+0x1000)>>8)&255),(((iat_k32-section_start+0x1000)>>16)&255),(((iat_k32-section_start+0x1000)>>24)&255),128,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-section_text:
 db 46,116,101,120,116,0,0,0,((section_virtual_size>>0)&255),((section_virtual_size>>8)&255),((section_virtual_size>>16)&255),((section_virtual_size>>24)&255),0,16,0,0,((size_of_raw>>0)&255),((size_of_raw>>8)&255),((size_of_raw>>16)&255),((size_of_raw>>24)&255),0,2,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,96,0,0,224,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -25,130 +23,140 @@ db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 section_start:
 IMAGE_VA equ 0x400e00
-; 196608 bits cover every line in the 196607-byte source limit.
-BRANCH_MAP_QWORDS equ 3072
-line_buffer equ input_buffer+0x10000
-token_buffer equ input_buffer+0x11000
-output_buffer equ input_buffer+0x12000
-label_table equ input_buffer+0x22000
-temp_path equ input_buffer+0x80000
-number_buffer equ input_buffer+0x81000
-time_start equ input_buffer+0x82000
-time_end equ input_buffer+0x82010
-cli_state equ input_buffer+0x83000
-default_output_path equ input_buffer+0x84000
-op1 equ input_buffer+0x85000
-op2 equ input_buffer+0x85040
-op_misc equ input_buffer+0x85080
-sym_buffer equ input_buffer+0x86000
-name_buffer equ input_buffer+0x86100
-regbuf equ input_buffer+0x86200
-equ_source equ input_buffer+0x95000
-equ_changed equ input_buffer+0x95008
-equ_iterations equ input_buffer+0x95010
-diag_line equ input_buffer+0x95018
-diag_column equ input_buffer+0x95020
-branch_short_count equ input_buffer+0x95028
-expr_unresolved equ input_buffer+0x95030
-branch_layout_shrink equ input_buffer+0x95048
-branch_cycle_history equ input_buffer+0x95050
-branch_cycle_size_a equ input_buffer+0x95058
-branch_cycle_size_b equ input_buffer+0x95060
-branch_cycle_short_a equ input_buffer+0x95068
-branch_cycle_short_b equ input_buffer+0x95070
-branch_cycle_count_a equ input_buffer+0x95078
-branch_cycle_count_b equ input_buffer+0x95080
-branch_cycle_snapshot_a equ input_buffer+0x36000
-branch_cycle_snapshot_b equ input_buffer+0x3a000
-diag_code equ input_buffer+0x95038
-diag_symbol_column equ input_buffer+0x95040
-branch_short_map equ input_buffer+0x88000
-branch_forced_map equ input_buffer+0x8e000
-line_source_pointer equ input_buffer+0x95088
-line_source_number equ input_buffer+0x95090
-equ_reverse_index equ input_buffer+0x95098
-equ_saved_r12 equ input_buffer+0x950a0
-equ_saved_r14 equ input_buffer+0x950a8
-equ_line_ptrs equ input_buffer+0x7c000
-equ_line_numbers equ input_buffer+0x7e000
-equ_graph_capture equ input_buffer+0x950b0
-equ_graph_owner equ input_buffer+0x950b8
-equ_graph_built equ input_buffer+0x950c0
-equ_graph_index equ input_buffer+0x950c8
-equ_graph_i equ input_buffer+0x950d0
-equ_graph_j equ input_buffer+0x950d8
-equ_graph_target equ input_buffer+0x950e0
-equ_graph_found equ input_buffer+0x950e8
-equ_graph_equ_count equ input_buffer+0x950f0
-equ_graph_order_count equ input_buffer+0x950f8
-equ_graph_order_index equ input_buffer+0x95100
-symbol_found_index equ input_buffer+0x95108
-symbol_found_saved_rbx equ input_buffer+0x95110
-equ_graph_saved_entry equ input_buffer+0x95118
-equ_graph_bits equ input_buffer+0xb0000
-equ_graph_counts equ input_buffer+0xd0000
-equ_graph_remaining equ input_buffer+0xd2000
-equ_graph_order equ input_buffer+0xd4000
-equ_graph_done equ input_buffer+0xd6000
-ir_count equ input_buffer+0x95120
-ir_cursor equ input_buffer+0x95128
-ir_current_meta equ input_buffer+0x95130
-ir_active equ input_buffer+0x95138
-ir_source_base equ input_buffer+0x95140
-ir_offset equ input_buffer+0x95148
-operand_ir_slot equ input_buffer+0x95150
-operand_source_offset equ input_buffer+0x95158
-operand_token_length equ input_buffer+0x95160
-expr_ast_enabled equ input_buffer+0x95168
-expr_ast_depth equ input_buffer+0x95170
-expr_ast_count equ input_buffer+0x95178
-expr_ast_build_sp equ input_buffer+0x95180
-expr_ast_start_id equ input_buffer+0x95188
-expr_ast_target equ input_buffer+0x95190
-expr_ast_temp_ptr equ input_buffer+0x95198
-expr_ast_temp_len equ input_buffer+0x951a0
-expr_ast_temp_op equ input_buffer+0x951a8
-expr_ast_eval_start equ input_buffer+0x951b0
-expr_ast_eval_end equ input_buffer+0x951b8
-expr_ast_eval_index equ input_buffer+0x951c0
-expr_ast_eval_sp equ input_buffer+0x951c8
-expr_ast_eval_source equ input_buffer+0x951d0
-expr_ast_eval_symbol_len equ input_buffer+0x951d8
-expr_ast_eval_value equ input_buffer+0x951e0
-expr_ast_temp_left equ input_buffer+0x951e8
-expr_ast_temp_right equ input_buffer+0x951f0
-expr_ast_eval_symbol_entry equ input_buffer+0x951f8
-expr_ast_name_used equ input_buffer+0x95200
-expr_ast_generic_mode equ input_buffer+0x95208
-expr_ast_generic_cached equ input_buffer+0x95210
-ir_needs_layout equ input_buffer+0x95218
-generic_expr_meta equ input_buffer+0xc80000
-expr_ast_build_stack equ input_buffer+0x96000
-expr_ast_eval_stack equ input_buffer+0x9e000
-expr_ast_build_base equ input_buffer+0xa6000
-statement_ir equ input_buffer+0x100000
-typed_operand_ir equ input_buffer+0x280000
-typed_expr_meta_ir equ input_buffer+0x580000
-expression_ast_ir equ input_buffer+0x880000
-expression_ast_names equ input_buffer+0xb80000
+; 1048576 bits cover every line in the 1048575-byte source limit.
+; Runtime memory map, offsets from input_buffer. The image reserves
+; 0x5000000 bytes of BSS; pages are committed only when touched.
+; The first 0x10000 bytes after input_buffer hold the platform suffix image,
+; so the runtime map starts at bss.
+bss equ input_buffer+0x010000
+; 0x000000 line/token scratch and 4 MiB output image
+line_buffer equ bss+0x000000
+token_buffer equ bss+0x001000
+output_buffer equ bss+0x002000
+label_table equ bss+0x402000
+; 0x416000 label-table cycle snapshots, then the 1 MiB source buffer
+branch_cycle_snapshot_a equ bss+0x416000
+branch_cycle_snapshot_b equ bss+0x41a000
+branch_short_map equ bss+0x420000
+branch_forced_map equ bss+0x440000
+; 0x460000 one MiB source text
+temp_path equ bss+0x560000
+number_buffer equ bss+0x561000
+time_start equ bss+0x562000
+time_end equ bss+0x562010
+cli_state equ bss+0x563000
+default_output_path equ bss+0x564000
+op1 equ bss+0x565000
+op2 equ bss+0x565040
+op_misc equ bss+0x565080
+sym_buffer equ bss+0x566000
+name_buffer equ bss+0x566100
+regbuf equ bss+0x566200
+; Scalar state block.
+equ_source equ bss+0x567000
+equ_changed equ bss+0x567008
+equ_iterations equ bss+0x567010
+diag_line equ bss+0x567018
+diag_column equ bss+0x567020
+branch_short_count equ bss+0x567028
+expr_unresolved equ bss+0x567030
+diag_code equ bss+0x567038
+diag_symbol_column equ bss+0x567040
+branch_layout_shrink equ bss+0x567048
+branch_cycle_history equ bss+0x567050
+branch_cycle_size_a equ bss+0x567058
+branch_cycle_size_b equ bss+0x567060
+branch_cycle_short_a equ bss+0x567068
+branch_cycle_short_b equ bss+0x567070
+branch_cycle_count_a equ bss+0x567078
+branch_cycle_count_b equ bss+0x567080
+line_source_pointer equ bss+0x567088
+line_source_number equ bss+0x567090
+equ_reverse_index equ bss+0x567098
+equ_saved_r12 equ bss+0x5670a0
+equ_saved_r14 equ bss+0x5670a8
+equ_graph_capture equ bss+0x5670b0
+equ_graph_owner equ bss+0x5670b8
+equ_graph_built equ bss+0x5670c0
+equ_graph_index equ bss+0x5670c8
+equ_graph_i equ bss+0x5670d0
+equ_graph_j equ bss+0x5670d8
+equ_graph_target equ bss+0x5670e0
+equ_graph_found equ bss+0x5670e8
+equ_graph_equ_count equ bss+0x5670f0
+equ_graph_order_count equ bss+0x5670f8
+equ_graph_order_index equ bss+0x567100
+symbol_found_index equ bss+0x567108
+symbol_found_saved_rbx equ bss+0x567110
+equ_graph_saved_entry equ bss+0x567118
+ir_count equ bss+0x567120
+ir_cursor equ bss+0x567128
+ir_current_meta equ bss+0x567130
+ir_active equ bss+0x567138
+ir_source_base equ bss+0x567140
+ir_offset equ bss+0x567148
+operand_ir_slot equ bss+0x567150
+operand_source_offset equ bss+0x567158
+operand_token_length equ bss+0x567160
+expr_ast_enabled equ bss+0x567168
+expr_ast_depth equ bss+0x567170
+expr_ast_count equ bss+0x567178
+expr_ast_build_sp equ bss+0x567180
+expr_ast_start_id equ bss+0x567188
+expr_ast_target equ bss+0x567190
+expr_ast_temp_ptr equ bss+0x567198
+expr_ast_temp_len equ bss+0x5671a0
+expr_ast_temp_op equ bss+0x5671a8
+expr_ast_eval_start equ bss+0x5671b0
+expr_ast_eval_end equ bss+0x5671b8
+expr_ast_eval_index equ bss+0x5671c0
+expr_ast_eval_sp equ bss+0x5671c8
+expr_ast_eval_source equ bss+0x5671d0
+expr_ast_eval_symbol_len equ bss+0x5671d8
+expr_ast_eval_value equ bss+0x5671e0
+expr_ast_temp_left equ bss+0x5671e8
+expr_ast_temp_right equ bss+0x5671f0
+expr_ast_eval_symbol_entry equ bss+0x5671f8
+expr_ast_name_used equ bss+0x567200
+expr_ast_generic_mode equ bss+0x567208
+expr_ast_generic_cached equ bss+0x567210
+ir_needs_layout equ bss+0x567218
+; EQU line arrays, expression stacks and the 1024x1024 EQU graph.
+equ_line_ptrs equ bss+0x568000
+equ_line_numbers equ bss+0x56a000
+expr_ast_build_stack equ bss+0x56c000
+expr_ast_eval_stack equ bss+0x574000
+expr_ast_build_base equ bss+0x57c000
+equ_graph_bits equ bss+0x586000
+equ_graph_counts equ bss+0x5a6000
+equ_graph_remaining equ bss+0x5a8000
+equ_graph_order equ bss+0x5aa000
+equ_graph_done equ bss+0x5ac000
+; 256 symbol-hash buckets and the separate collision-link array.
+symbol_buckets equ bss+0x5be000
+symbol_links equ bss+0x5bf000
+; One 8-byte Statement IR v4 record per physical line.
+statement_ir equ bss+0x600000
+typed_operand_ir equ bss+0xe00000
+typed_expr_meta_ir equ bss+0x1e00000
+expression_ast_ir equ bss+0x2e00000
+expression_ast_names equ bss+0x3e00000
+generic_expr_meta equ bss+0x4600000
+; Sparse list of touched short-branch map words; the listed map prevents duplicates.
 
 section_payload_size equ section_end-section_start
-section_virtual_size equ section_payload_size+0xe00000
+section_virtual_size equ section_payload_size+0x5000000
 size_of_raw equ ((section_payload_size+0x1ff)>>9)<<9
 size_of_image equ ((0x1000+section_virtual_size+0xfff)>>12)<<12
-entry_rva equ 0x1000+(win_entry-section_start)
-import_rva equ 0x1000+(import_descriptors-section_start)
 import_size equ 60
-iat_rva equ 0x1000+iat_k32-section_start
-iat_size equ iat_end-iat_k32
 
-win_argc equ input_buffer+0x7b000
-win_argv_w equ input_buffer+0x7b008
-win_open_flags equ input_buffer+0x7b010
-win_utf8_pool equ input_buffer+0x70000
-win_path_wide equ input_buffer+0x76000
-win_path2_wide equ input_buffer+0x78000
-win_cli_frame equ (input_buffer+0xb0000+15)&0xfffffffffffffff0
+win_argc equ bss+0x5cd000
+win_argv_w equ bss+0x5cd008
+win_open_flags equ bss+0x5cd010
+win_utf8_pool equ bss+0x5c2000
+win_path_wide equ bss+0x5c8000
+win_path2_wide equ bss+0x5ca000
+win_cli_frame equ (bss+0x5ce000+15)&0xfffffffffffffff0
 
 ; Native Windows PE entry. Parse the real Windows command line and create the
 ; stack layout consumed by the shared RUASM CLI. UTF-16 arguments become UTF-8.
@@ -341,14 +349,14 @@ _start:
  db 0xfc                         ; cld
  mov rax,0
  mov rdi,0
- mov rsi,input_buffer+IMAGE_VA
- mov rdx,0x10000
+ mov rsi,bss+0x460000+IMAGE_VA
+ mov rdx,0x100000
  call win_syscall
  cmp rax,0
  je finish_output
- cmp rax,0x10000
+ cmp rax,0x100000
  je input_error
- mov r12,input_buffer+IMAGE_VA
+ mov r12,bss+0x460000+IMAGE_VA
  mov rbx,equ_source+IMAGE_VA
  mov [rbx],r12
  mov r13,r12
@@ -439,23 +447,26 @@ pass_resolve_done:
  cmp rax,1
  jne pass_resolve_restart
 pass_freeze_short:
+ ; At pass completion diag_line is the physical source-line count.
+ ; Scan only the bitmap words that can contain a line from this source.
+ mov rbx,diag_line+IMAGE_VA
+ mov rcx,[rbx]
+ db 72,193,233,6
+ add rcx,1
  mov rsi,branch_short_map+IMAGE_VA
  mov rdi,branch_forced_map+IMAGE_VA
- mov rcx,BRANCH_MAP_QWORDS
 branch_freeze_short_loop:
  mov rax,[rsi]
  mov rdx,[rdi]
- db 0x48, 0x09, 0xc2            ; or rdx,rax
+ db 72,9,194
  mov [rdi],rdx
  xor rax,rax
  mov [rsi],rax
  add rsi,8
  add rdi,8
  sub rcx,1
- cmp rcx,0
  jne branch_freeze_short_loop
  mov rbx,branch_short_count+IMAGE_VA
- xor rax,rax
  mov [rbx],rax
  mov rbx,branch_cycle_history+IMAGE_VA
  mov [rbx],rax
@@ -747,6 +758,8 @@ syntax_error_json_end:
  mov rdx,msg_json_end_end-msg_json_end
  call write_stderr
  jmp exit_error
+; Diagnostic prefix table: index is diag_code (0 = generic syntax).
+; Diagnostic prefix dispatch lives inline above; no pointer table.
 fail:
  call write_stderr
 exit_error:

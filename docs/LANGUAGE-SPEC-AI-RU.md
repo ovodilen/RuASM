@@ -1,10 +1,13 @@
 # Спецификация языка RUASM ASM для ИИ-агентов
 
+> **Текущий нормативный срез:** RUASM 1.11.5 repair snapshot, feature schema v30. Для точных новых форм, Statement IR v4 и новых лимитов используйте gent/AGENT-CONTRACT-0.30.md и spec/RUASM-LANGUAGE-SPEC-0.30.md; запускаемый --features=json остаётся окончательным источником возможностей.
+
+
 **Версия документа:** 1.0  
 **Языковой baseline:** RUASM 1.11.5  
-**Манифест возможностей:** schema 29  
+**Манифест возможностей:** schema 30  
 **Режим:** x86-64 long mode, результат — flat binary  
-**Нормативный контракт конкретного бинарника:** [`../spec/contracts/ruasm-features-v29.example.json`](../spec/contracts/ruasm-features-v29.example.json)
+**Нормативный контракт конкретного бинарника:** [`../spec/contracts/ruasm-features-v30.example.json`](../spec/contracts/ruasm-features-v30.example.json)
 
 ## 1. Принцип соответствия
 
@@ -18,11 +21,11 @@ RUASM ASM — регистрозависимый язык ассемблера �
 
 | Параметр | Значение |
 |---|---:|
-| Максимальный исходник | 196 607 байт |
+| Максимальный исходник | 1 048 575 байт |
 | Максимальная физическая строка | 4 095 байт |
 | Максимальный токен | 65 байт |
 | Максимум символов | 1 024 |
-| Максимум выходных байт | 65 536 |
+| Максимум выходных байт | 4 194 304 |
 | Чувствительность к регистру | Да |
 | Операторов на строку | Один |
 | Разрешённые переводы строк | LF и CRLF |
@@ -272,7 +275,7 @@ When memory width is inferred, the companion register determines it. Special one
 
 ## 7. Реализованные семейства инструкций
 
-The tables below summarize the current contract. Exact support remains defined by `instructions` in schema 29. Unsupported operand permutations MUST be rejected by an agent before use or by compiler preflight.
+The tables below summarize the current contract. Exact support remains defined by `instructions` in schema 30. Unsupported operand permutations MUST be rejected by an agent before use or by compiler preflight.
 
 ### 7.1. Инструкции без операндов
 

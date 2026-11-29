@@ -1,10 +1,13 @@
 # RUASM ASM Language Specification for AI Agents
 
+> **Current normative snapshot:** RUASM 1.11.5 repair snapshot, feature schema v30. For exact accepted forms, Statement IR v4 and current limits, use gent/AGENT-CONTRACT-0.30.md and spec/RUASM-LANGUAGE-SPEC-0.30.md; the running --features=json output remains authoritative.
+
+
 **Document version:** 1.0  
 **Language baseline:** RUASM 1.11.5  
-**Feature manifest:** schema 29  
+**Feature manifest:** schema 30  
 **Mode:** x86-64 long mode; flat-binary output  
-**Normative capability contract for this binary:** [`../spec/contracts/ruasm-features-v29.example.json`](../spec/contracts/ruasm-features-v29.example.json)
+**Normative capability contract for this binary:** [`../spec/contracts/ruasm-features-v30.example.json`](../spec/contracts/ruasm-features-v30.example.json)
 
 ## 1. Conformance rule
 
@@ -18,11 +21,11 @@ RUASM ASM is a case-sensitive assembly language with one instruction or directiv
 
 | Property | Value |
 |---|---:|
-| Maximum source file | 196,607 bytes |
+| Maximum source file | 1,048,575 bytes |
 | Maximum physical line | 4,095 bytes |
 | Maximum token | 65 bytes |
 | Maximum symbols | 1,024 |
-| Maximum output | 65,536 bytes |
+| Maximum output | 4,194,304 bytes |
 | Case sensitivity | Yes |
 | Statements per line | One |
 | Line endings | LF and CRLF |
@@ -272,7 +275,7 @@ When memory width is inferred, the paired register determines it. Special one-by
 
 ## 7. Implemented instruction families
 
-The following tables summarize the current contract. Exact support is still defined by `instructions` in schema 29. Unsupported operand permutations MUST be rejected by an agent or by compiler preflight.
+The following tables summarize the current contract. Exact support is still defined by `instructions` in schema 30. Unsupported operand permutations MUST be rejected by an agent or by compiler preflight.
 
 ### 7.1. No-operand instructions
 

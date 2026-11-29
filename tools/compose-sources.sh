@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerate the complete Linux and Windows translation units from shared core and platform fragments.
+# Compose the compact public distribution's Linux and Windows translation units.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
@@ -9,6 +9,7 @@ compose() {
   suffix=$2
   output=$3
   tmp="$output.compose.tmp"
+  mkdir -p "$(dirname "$output")"
   cat "$prefix" src/core/ruasm-core.asm "$suffix" > "$tmp"
   awk '
     function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
@@ -60,11 +61,11 @@ compose() {
   mv -f "$tmp.merged" "$tmp"
   rm -f "$tmp.compact"
   bytes=$(wc -c < "$tmp")
-  [ "$bytes" -le 196607 ] || { echo "ERROR: source exceeds RUASM's 196607-byte input limit ($bytes bytes)" >&2; exit 1; }
+  [ "$bytes" -le 1048575 ] || { echo "ERROR: source exceeds RUASM's 1048575-byte input limit ($bytes bytes)" >&2; exit 1; }
   cmp -s "$tmp" "$output" || mv -f "$tmp" "$output"
   rm -f "$tmp"
 }
 
 compose src/platform/linux/ruasm-prefix.asm src/platform/linux/ruasm-suffix.asm src/generated/linux/ruasm.asm
 compose src/platform/windows/ruasm-prefix.asm src/platform/windows/ruasm-suffix.asm src/generated/windows/ruasm-windows.asm
-printf 'PASS: Linux and Windows sources composed from the shared core\n'
+printf 'PASS: public Linux and Windows translation units composed from the shared core\n'

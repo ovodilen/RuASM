@@ -6,7 +6,7 @@ RUASM is an independently implemented, native, self-hosting assembly language an
 
 > **Implementation status.** RUASM 1.11.5 is a working compiler for a limited, explicitly specified subset of x86-64. It is not a complete x86-64 ISA implementation, not yet a full functional replacement for FASM, and not a complete operating-system toolchain. Long-term goals are stated separately from implemented capabilities.
 
-[Русский README](README.md) · [AI compiler specification](docs/COMPILER-SPEC-AI-EN.md) · [AI language specification](docs/LANGUAGE-SPEC-AI-EN.md)
+[Русский README](README.md) · [Current AI-agent contract v30](agent/AGENT-CONTRACT-0.30.md) · [Normative language specification v30](spec/RUASM-LANGUAGE-SPEC-0.30.md) · [Compiler guide](docs/COMPILER-SPEC-AI-EN.md)
 
 ## 1. Project purpose
 
@@ -31,14 +31,14 @@ RUASM is designed with **predictable AI-agent use** as a first-class objective. 
 | Property | Current implementation |
 |---|---|
 | Target ISA | x86-64 long mode |
-| Instructions | 95 supported mnemonic spellings; exact forms are in the manifest |
-| Declarative ISA forms | 38 records in this version's contract; remaining forms use specialized handlers |
+| Instructions | 125 supported mnemonic spellings; exact forms are in the manifest |
+| Declarative ISA forms | 68 records in this version's contract; remaining forms use specialized handlers |
 | Data directives | `db`, `dw`, `dd`, `dq`, `equ` |
 | Output format | Flat byte stream (`flat-binary`) |
-| Maximum output | 65,536 bytes |
-| Maximum source | 196,607 bytes |
+| Maximum output | 4,194,304 bytes |
+| Maximum source | 1,048,575 bytes |
 | Symbol table | Up to 1,024 symbols |
-| JSON capability contract | Schema 29 |
+| JSON capability contract | Schema 30 |
 | Self-hosted | Yes |
 | Host binaries | Linux x86-64 and Windows x86-64 |
 
@@ -48,7 +48,11 @@ A mnemonic does not imply support for every architectural operand form. The auth
 
 `NOP`, `RET`, `SYSCALL`; `MOV`; integer arithmetic and logic `ADD`, `ADC`, `SBB`, `SUB`, `AND`, `OR`, `XOR`, `CMP`, `TEST`; `LEA`, `XCHG`; `PUSH`, `POP`; `INC`, `DEC`, `NOT`, `NEG`; `SHL`, `SHR`, `SAR`, `ROL`, `ROR`, `RCL`, `RCR`; `JMP`, `CALL` and conditional branches; `SETcc`, `CMOVcc`; `BSWAP`, `MOVZX`, `MOVSX`; `MUL`, `IMUL`, `DIV`, `IDIV`; `BT`, `BTS`, `BTR`, `BTC`.
 
-Exact width and operand restrictions are described in the [language specification](docs/LANGUAGE-SPEC-AI-EN.md) and [`ruasm-features-v29.example.json`](spec/contracts/ruasm-features-v29.example.json).
+Exact width and operand restrictions are described in the [language specification](docs/LANGUAGE-SPEC-AI-EN.md) and [`ruasm-features-v30.example.json`](spec/contracts/ruasm-features-v30.example.json).
+
+### Current v30 contract and fixed opcodes
+
+The normative documents for this snapshot are the [AI-agent contract 0.30](agent/AGENT-CONTRACT-0.30.md), [language specification 0.30](spec/RUASM-LANGUAGE-SPEC-0.30.md), and [v30 machine-readable feature example](spec/contracts/ruasm-features-v30.example.json). The snapshot adds 30 zero-operand fixed opcodes; their exact byte encodings are covered by 	ests/fixed-opcodes-v1.asm and its expected binary fixture.
 
 ## 3. Quick start
 
@@ -132,7 +136,7 @@ docs/
   LANGUAGE-SPEC-AI-RU.md
   LANGUAGE-SPEC-AI-EN.md
 spec/contracts/
-  ruasm-features-v29.schema.json
+  ruasm-features-v30.schema.json
   ruasm-version-v1.schema.json
   ruasm-diagnostic-v1.schema.json
   *.example.json

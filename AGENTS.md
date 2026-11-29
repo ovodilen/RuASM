@@ -1,51 +1,10 @@
-# Instructions for AI coding agents
+# RUASM public-package agent instructions — 1.11.5 / schema v30
 
-This file defines the minimum repository workflow for coding agents. The live compiler binary and its JSON feature manifest are authoritative for the release being used.
-
-## Read before editing
-
-1. `README.md` or `README.en.md` for project scope and current limitations.
-2. `docs/COMPILER-SPEC-AI-EN.md` for compiler, CLI, output, diagnostics, build, and agent contracts.
-3. `docs/LANGUAGE-SPEC-AI-EN.md` for grammar, expression semantics, registers, memory operands, and instruction forms.
-4. `spec/contracts/ruasm-features-v29.schema.json` and the example JSON for the machine interface.
-
-## Mandatory discovery
-
-Run the compiler you will actually invoke:
-
-```sh
-./bin/linux-x86_64/ruasm --version=json
-./bin/linux-x86_64/ruasm --features=json > /tmp/ruasm-features.json
-```
-
-On Windows, use `bin/windows-x86_64/ruasm.exe`. Do not assume that the host-specific fields in a saved example match the current binary.
-
-## Source-generation rules
-
-- Treat the live `--features=json` response as the source of truth for supported instructions and operand forms.
-- A supported mnemonic does not imply support for all forms of that instruction.
-- Use lowercase syntax, ASCII identifiers, one statement per physical line, and labels on their own lines.
-- Do not invent macros, include directives, sections, alignment directives, object-file output, ABI declarations, or other unavailable syntax.
-- Use `--check --diagnostics=json` before emitting a final binary.
-- Compile to a fresh output path; verify exit status, byte count, and expected bytes or hash.
-- A flat binary is raw machine code, not a native Linux or Windows executable with a loader/ABI.
-
-## Editing compiler source
-
-- Shared parser/IR/encoding logic belongs in `src/core/ruasm-core.asm`.
-- OS-specific startup and host I/O belong in `src/platform/linux/` or `src/platform/windows/`.
-- `src/generated/linux/ruasm.asm` and `src/generated/windows/ruasm-windows.asm` are complete generated translation units. Regenerate them after edits to fragments/core; do not make an isolated edit to a generated file and forget its source fragments.
-- Use `./tools/compose-sources.sh` to regenerate both translation units.
-- The Windows generated source has a strict 196,607-byte source-file ceiling. Check its final byte count after every source change.
-
-## Required validation after a compiler change
-
-1. Run `./scripts/verify-package.sh`.
-2. Run `./scripts/rebuild-linux.sh` and require byte-for-byte identity unless the release intentionally changes the Linux binary.
-3. Run `./scripts/rebuild-windows-cross.sh` and require byte-for-byte identity unless the release intentionally changes the Windows binary.
-4. Run the native Windows build/verification script on Windows before publishing a release.
-5. If expected bytes or feature support change, update examples, specifications, JSON schemas/examples, and checksums in the same change.
-
-## Engineering constraints
-
-Make the smallest change that satisfies the task. State assumptions and a measurable success condition before implementation. Add a regression test that fails before the fix where practical. Do not broaden feature claims beyond the compiler's measured behavior. Do not claim patent clearance based on the MIT license or on an engineering provenance record.
+- This repository is the compact public distribution. Do not copy private qualification archives, transition seeds, internal audit workspaces, third-party assemblers or unrelated engineering records into it.
+- The current compiler contract is `--features=json` schema v30. The current normative documents are `agent/AGENT-CONTRACT-0.30.md`, `spec/RUASM-LANGUAGE-SPEC-0.30.md`, and `spec/contracts/ruasm-features-v30.schema.json` with its example JSON.
+- The shipped binaries are `bin/linux-x86_64/ruasm` and `bin/windows-x86_64/ruasm.exe`.
+- The shared core is `src/core/ruasm-core.asm`; host fragments are under `src/platform/`; complete generated sources are under `src/generated/`.
+- Current capacity: 1,048,575 source bytes and 4,194,304 output bytes. Statement IR v4 uses 8-byte records with a 20-bit source offset, 8-bit kind and 8-bit ISA index.
+- Query the exact binary with `--version=json` and `--features=json` before generating source. Never infer support for an operand form from a mnemonic name.
+- Do not claim complete x86-64, full FASM equivalence, patent clearance, or OS readiness. The public package does not contain the complete historical bootstrap evidence; see `PROVENANCE.md`.
+- After source changes, run `tools/compose-sources.sh`, `scripts/rebuild-linux.sh`, `scripts/rebuild-windows-cross.sh`, `scripts/verify-package.sh`, and `scripts/update-checksums.sh` where the corresponding host tools are available. Native Windows verification remains a separate recipient-side check.
