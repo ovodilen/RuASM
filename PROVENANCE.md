@@ -1,36 +1,9 @@
-# RUASM 1.11.5 — происхождение и воспроизводимость
+# RUASM 1.12.6 — provenance and reproducibility scope
 
-> **Public package snapshot (2026-11-29):** the binaries and sources in this repository are RUASM 1.11.5 repair-snapshot artifacts with feature schema v30, Statement IR v4, a 1,048,575-byte source limit and a 4,194,304-byte output limit. The current compiler and source hashes are recorded in `SHA256SUMS`. This compact public package intentionally does not include the private transition seed or the full historical qualification workspace; it is not, by itself, the complete bootstrap-evidence archive.
+This compact public distribution publishes the RUASM 1.12.6 Linux and Windows compiler binaries, shared source core, platform-specific source fragments, generated translation units, current feature schema/example, language specification, and selected exact-byte regression fixtures.
 
-Этот файл описывает проверяемые свойства опубликованного комплекта. Он не заменяет полную историю разработки, квалификационные протоколы или юридическое заключение.
+The current engineering build record states that the compiler was rebuilt from the pinned RUASM 1.11.5 transition seed and reached a byte-identical Stage1 → Stage2 → Stage3 fixed point. The ROOT SEED 1.0.8 record is scoped to reproducing its own historical source/binary and building the legacy Stage0; it is not represented as an independent root for the current compiler.
 
-## Состав исходников
+The compact public package intentionally omits the historical seed binaries, internal audit workspaces, full qualification samples, and the complete private bootstrap archive. Consequently, this repository alone is not the complete bootstrap-evidence package. The detailed engineering record is retained separately.
 
-Реализация компилятора в этом репозитории состоит из:
-
-- общей логики в `src/core/ruasm-core.asm`;
-- платформенного кода Linux в `src/platform/linux/`;
-- платформенного кода Windows в `src/platform/windows/`;
-- полных сгенерированных translation units в `src/generated/`.
-
-Скрипт `tools/compose-sources.sh` детерминированно формирует оба полных исходника из общего ядра и платформенных частей. Сгенерированные исходники поставляются в репозитории, чтобы сборку можно было воспроизвести без дополнительного генератора исходного кода.
-
-## Проверяемые свойства дистрибутива
-
-Для этой версии зафиксированы контрольные суммы всех включённых файлов в `SHA256SUMS`. Скрипты пересборки используют опубликованные нативные бинарники:
-
-- Linux x86-64 compiler → Linux ELF64; затем побайтовое сравнение с `bin/linux-x86_64/ruasm`.
-- Linux x86-64 compiler → Windows PE32+; затем побайтовое сравнение с `bin/windows-x86_64/ruasm.exe`.
-- Windows x86-64 compiler → Windows PE32+; этот нативный путь проверяется `scripts/rebuild-windows.ps1`.
-
-Побайтовое совпадение подтверждает воспроизводимость конкретного бинарника из конкретного исходника в конкретном окружении. Оно само по себе не доказывает отсутствие патентных рисков и не заменяет проверку происхождения каждой строки кода.
-
-## Граница утверждений о независимости
-
-Публикуемый GitFlic-комплект намеренно не включает архивы старых версий, историю квалификации или сторонние компиляторы. Поэтому **одного этого репозитория недостаточно для самостоятельного аудита всей эволюции разработки**. Для доказательной истории требуются отдельные подписанные релизы, неизменяемые исходные снимки, журналы переходов, цепочка контрольных сумм и независимая проверка.
-
-В комплект не включены исходники или бинарники сторонних ассемблеров; для сборки опубликованных исходников не требуется внешний ассемблер. Это описание состава данного дистрибутива, а не юридическое заключение о патентной чистоте.
-
-## Патенты и лицензия
-
-MIT License регулирует распространение авторского права на материалы проекта. Она не является патентным поиском, патентной лицензией или заключением freedom-to-operate (FTO). Проект не заявляет о завершённой юридической проверке патентной чистоты.
+The current CLI fast-path patch is an engineering candidate. Its AMD EPYC timing result does not qualify Intel N95/WSL2 performance; the target-host rerun remains pending. Full FASM parity, complete x86-64 coverage, formal L7 acceptance, and legal patent/FTO clearance are not claimed.

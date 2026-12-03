@@ -2,42 +2,35 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-COMPILER=./bin/linux-x86_64/ruasm
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-
-"$COMPILER" --version=json > "$TMP/version.json"
-"$COMPILER" --features=json > "$TMP/features.json"
-python3 - "$TMP/version.json" "$TMP/features.json" <<'PY'
+compiler=./bin/linux-x86_64/ruasm
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+"$compiler" --version=json > "$tmp/version.json"
+"$compiler" --features=json > "$tmp/features.json"
+cmp "$tmp/features.json" spec/contracts/ruasm-features-v35.example.json
+python3 - "$tmp/version.json" "$tmp/features.json" <<'PY'
 import json, sys
 version = json.load(open(sys.argv[1], encoding="utf-8"))
 features = json.load(open(sys.argv[2], encoding="utf-8"))
-assert version["name"] == "RUASM" and version["version"] == "1.11.5"
-assert version["target"] == "x86_64" and version["self_hosted"] is True
-assert features["schema_version"] == 30
-assert len([m for m in features["mnemonics"] if m not in {"db", "dw", "dd", "dq"}]) == 125
-assert len(features["isa_model"]["declarative_forms"]) == 68
+assert version["name"] == "RUASM" and version["version"] == "1.12.6"
+assert version["host"] == "linux-x86_64" and version["target"] == "x86_64"
+assert features["schema_version"] == 35
+assert len([m for m in features["mnemonics"] if m not in {"db", "dw", "dd", "dq"}]) == 150
+assert len(features["isa_model"]["declarative_forms"]) == 93
 assert features["source"]["max_bytes"] == 1048575
 assert features["output"]["max_bytes"] == 4194304
 assert features["intermediate_representation"]["version"] == 4
-assert features["intermediate_representation"]["record_bytes"] == 8
-assert features["intermediate_representation"]["record_fields"] == ["source_offset_u20", "kind_u8", "isa_index_u8"]
-fixed = {"clc", "stc", "cmc", "cld", "std", "cli", "sti", "hlt", "int1", "int3", "leave", "retf", "pushfq", "popfq", "sahf", "lahf", "cdqe", "cqo", "cpuid", "rdtsc", "rdmsr", "wrmsr", "rdpmc", "ud2", "emms", "sysenter", "sysexit", "clts", "invd", "wbinvd"}
-assert fixed.issubset({str(m).lower() for m in features["instructions"]["no_operand"]})
-print("PASS: RUASM 1.11.5 schema v30, 125 mnemonics, 68 ISA forms, IR v4 and 30 fixed opcodes")
+print("PASS: live RUASM 1.12.6 / feature schema v35 contract")
 PY
-
 for source in examples/*.asm; do
-  "$COMPILER" "$source" --check --diagnostics=json
-  output="$TMP/$(basename "$source").bin"
-  "$COMPILER" "$source" -o "$output" --quiet
-  test -s "$output"
+  "$compiler" "$source" --check --diagnostics=json
+  out="$tmp/$(basename "$source").bin"
+  "$compiler" "$source" -o "$out" --quiet
+  test -s "$out"
 done
-
-echo 'PASS: all example sources validate and compile'
-
-"$COMPILER" tests/fixed-opcodes-v1.asm -o "$TMP/fixed-opcodes.bin" --quiet
-cmp tests/fixed-opcodes-v1.expected.bin "$TMP/fixed-opcodes.bin"
-echo 'PASS: 30 fixed opcodes match the 44-byte exact-byte fixture'
-
-if [ -f SHA256SUMS ]; then sha256sum -c SHA256SUMS; fi
+"$compiler" tests/fixed-opcodes-v1.asm -o "$tmp/fixed.bin" --quiet
+cmp "$tmp/fixed.bin" tests/fixed-opcodes-v1.expected.bin
+"$compiler" tests/isa-stack-r16.asm -o "$tmp/stack-r16.bin" --quiet
+cmp "$tmp/stack-r16.bin" tests/isa-stack-r16.expected.bin
+sha256sum -c SHA256SUMS
+echo 'PASS: public package examples, exact-byte fixtures and checksums'

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruasm:json-schema:ruasm-diagnostic-v1",
+  "$id": "https://ruasm-lang.example/schemas/ruasm-diagnostic-v1.schema.json",
   "title": "RUASM JSON diagnostic schema v1",
   "type": "object",
   "required": [

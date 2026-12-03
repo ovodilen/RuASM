@@ -113,10 +113,10 @@ cmp rax,1
 je classify_statement_unknown
 mov rsi,token_buffer+IMAGE_VA
 db 15,182,6,72,131,224,127
-mov rdx,isa_table+IMAGE_VA+784
+mov rdx,isa_table+IMAGE_VA+984
 add rdx,rax
 db 15,182,2
-mov rbx,isa_table+IMAGE_VA+912
+mov rbx,isa_table+IMAGE_VA+1112
 add rbx,rax
 classify_statement_isa_loop:
 db 68,15,182,27
@@ -270,10 +270,10 @@ jmp isa_dispatch_found
 isa_lookup:
 mov rsi,token_buffer+IMAGE_VA
 db 15,182,6,72,131,224,127
-mov rdx,isa_table+IMAGE_VA+784
+mov rdx,isa_table+IMAGE_VA+984
 add rdx,rax
 db 15,182,2
-mov rbx,isa_table+IMAGE_VA+912
+mov rbx,isa_table+IMAGE_VA+1112
 add rbx,rax
 isa_dispatch_loop:
 db 68,15,182,27
@@ -331,7 +331,7 @@ jmp isa_lookup_fixed_advance
 isa_lookup_fixed_next:
 add rbx,1
 add rcx,1
-cmp rcx,30
+cmp rcx,55
 jne isa_lookup_fixed_loop
 xor rax,rax
 ret
@@ -461,6 +461,8 @@ cmp rax,40
 je handle_jcc
 cmp rax,41
 je handle_bitops
+cmp rax,42
+je handle_ret
 jmp handle_equ
 handle_setcc:
 call parse_one
@@ -640,20 +642,25 @@ mov [rbp+72],rax
 jmp handle_branch
 branch_cycle_check:
 mov rbx,branch_short_count+IMAGE_VA
-mov rdx,[rbx]
-cmp rdx,0
-jne branch_cycle_has_short
-mov rbx,branch_cycle_history+IMAGE_VA
-xor rax,rax
-mov [rbx],rax
-ret
-branch_cycle_has_short:
+mov r11,[rbx]
 mov rbx,branch_cycle_history+IMAGE_VA
 mov rcx,[rbx]
 cmp rcx,0
-je branch_cycle_first
+jne branch_cycle_history_ready
+cmp r11,0
+je branch_cycle_reset
+jmp branch_cycle_first
+branch_cycle_history_ready:
 cmp rcx,1
 je branch_cycle_second
+; An EQU-only value oscillation is not a branch-width cycle.
+mov rbx,branch_cycle_short_a+IMAGE_VA
+mov rax,[rbx]
+or rax,r11
+mov rbx,branch_cycle_short_b+IMAGE_VA
+or rax,[rbx]
+cmp rax,0
+je branch_cycle_reset
 mov rbx,branch_cycle_size_b+IMAGE_VA
 mov rax,[rbp+8]
 mov rdx,[rbx]
@@ -670,24 +677,46 @@ mov rax,[rbp+16]
 mov rdx,[rbx]
 cmp rax,rdx
 jne branch_cycle_advance
+mov rbx,diag_line+IMAGE_VA
+mov rcx,[rbx]
+db 72,193,233,6
+add rcx,1
+mov rbx,branch_cycle_words_b+IMAGE_VA
+mov rdx,[rbx]
+cmp rcx,rdx
+jne branch_cycle_advance
 mov rsi,label_table+IMAGE_VA
 mov rdi,branch_cycle_snapshot_b+IMAGE_VA
 mov rcx,[rbp+16]
 branch_cycle_compare_loop:
 cmp rcx,0
-je branch_cycle_detected
+je branch_cycle_compare_map_init
 mov rax,[rsi+64]
 mov rdx,[rdi]
 cmp rax,rdx
 jne branch_cycle_advance
-mov rax,[rsi+72]
-mov rdx,[rdi+8]
-cmp rax,rdx
-jne branch_cycle_advance
 add rsi,80
-add rdi,16
+add rdi,8
 sub rcx,1
 jmp branch_cycle_compare_loop
+branch_cycle_compare_map_init:
+mov rbx,diag_line+IMAGE_VA
+mov rcx,[rbx]
+db 72,193,233,6
+add rcx,1
+mov rsi,branch_short_map+IMAGE_VA
+mov rdi,branch_cycle_map_b+IMAGE_VA
+branch_cycle_compare_map_loop:
+cmp rcx,0
+je branch_cycle_detected
+mov rax,[rsi]
+mov rdx,[rdi]
+cmp rax,rdx
+jne branch_cycle_advance
+add rsi,8
+add rdi,8
+sub rcx,1
+jmp branch_cycle_compare_map_loop
 branch_cycle_detected:
 mov rax,1
 ret
@@ -695,25 +724,34 @@ branch_cycle_first:
 mov rbx,branch_cycle_history+IMAGE_VA
 mov rax,1
 mov [rbx],rax
-mov rsi,label_table+IMAGE_VA
-mov rdi,branch_cycle_snapshot_a+IMAGE_VA
-mov rcx,[rbp+16]
-jmp branch_cycle_save_a_loop
+jmp branch_cycle_save_a
 branch_cycle_second:
 mov rsi,branch_cycle_snapshot_a+IMAGE_VA
 mov rdi,branch_cycle_snapshot_b+IMAGE_VA
 mov rcx,[rbp+16]
 branch_cycle_shift_loop:
 cmp rcx,0
+je branch_cycle_shift_map_init
+mov rax,[rsi]
+mov [rdi],rax
+add rsi,8
+add rdi,8
+sub rcx,1
+jmp branch_cycle_shift_loop
+branch_cycle_shift_map_init:
+mov rbx,branch_cycle_words_a+IMAGE_VA
+mov rcx,[rbx]
+mov rsi,branch_cycle_map_a+IMAGE_VA
+mov rdi,branch_cycle_map_b+IMAGE_VA
+branch_cycle_shift_map_loop:
+cmp rcx,0
 je branch_cycle_shift_meta
 mov rax,[rsi]
 mov [rdi],rax
-mov rax,[rsi+8]
-mov [rdi+8],rax
-add rsi,16
-add rdi,16
+add rsi,8
+add rdi,8
 sub rcx,1
-jmp branch_cycle_shift_loop
+jmp branch_cycle_shift_map_loop
 branch_cycle_shift_meta:
 mov rbx,branch_cycle_size_a+IMAGE_VA
 mov rax,[rbx]
@@ -727,23 +765,50 @@ mov rbx,branch_cycle_count_a+IMAGE_VA
 mov rax,[rbx]
 mov rbx,branch_cycle_count_b+IMAGE_VA
 mov [rbx],rax
+mov rbx,branch_cycle_words_a+IMAGE_VA
+mov rax,[rbx]
+mov rbx,branch_cycle_words_b+IMAGE_VA
+mov [rbx],rax
 mov rbx,branch_cycle_history+IMAGE_VA
 mov rax,2
 mov [rbx],rax
+jmp branch_cycle_save_a
+branch_cycle_advance:
+mov rsi,branch_cycle_snapshot_a+IMAGE_VA
+mov rdi,branch_cycle_snapshot_b+IMAGE_VA
+mov rcx,[rbp+16]
+jmp branch_cycle_shift_loop
+branch_cycle_save_a:
 mov rsi,label_table+IMAGE_VA
 mov rdi,branch_cycle_snapshot_a+IMAGE_VA
 mov rcx,[rbp+16]
 branch_cycle_save_a_loop:
 cmp rcx,0
-je branch_cycle_save_a_meta
+je branch_cycle_save_map_init
 mov rax,[rsi+64]
 mov [rdi],rax
-mov rax,[rsi+72]
-mov [rdi+8],rax
 add rsi,80
-add rdi,16
+add rdi,8
 sub rcx,1
 jmp branch_cycle_save_a_loop
+branch_cycle_save_map_init:
+mov rbx,diag_line+IMAGE_VA
+mov rcx,[rbx]
+db 72,193,233,6
+add rcx,1
+mov rbx,branch_cycle_words_a+IMAGE_VA
+mov [rbx],rcx
+mov rsi,branch_short_map+IMAGE_VA
+mov rdi,branch_cycle_map_a+IMAGE_VA
+branch_cycle_save_map_loop:
+cmp rcx,0
+je branch_cycle_save_a_meta
+mov rax,[rsi]
+mov [rdi],rax
+add rsi,8
+add rdi,8
+sub rcx,1
+jmp branch_cycle_save_map_loop
 branch_cycle_save_a_meta:
 mov rbx,branch_cycle_size_a+IMAGE_VA
 mov rax,[rbp+8]
@@ -757,11 +822,11 @@ mov rax,[rbp+16]
 mov [rbx],rax
 xor rax,rax
 ret
-branch_cycle_advance:
-mov rsi,branch_cycle_snapshot_a+IMAGE_VA
-mov rdi,branch_cycle_snapshot_b+IMAGE_VA
-mov rcx,[rbp+16]
-jmp branch_cycle_shift_loop
+branch_cycle_reset:
+mov rbx,branch_cycle_history+IMAGE_VA
+xor rax,rax
+mov [rbx],rax
+ret
 resolve_equ_graph:
 mov rbx,equ_graph_built+IMAGE_VA
 mov rax,[rbx]
@@ -861,10 +926,8 @@ mov rbx,equ_saved_r14+IMAGE_VA
 mov r14,[rbx]
 ret
 build_equ_graph_clear:
-mov rdi,equ_graph_bits+IMAGE_VA
-xor rax,rax
-mov rcx,17408
-db 243,72,171
+; The compiler handles one source per process. BSS is already zeroed by the OS;
+; do not touch the entire 512 KiB matrix before recording sparse dependencies.
 mov rbx,equ_graph_index+IMAGE_VA
 xor rax,rax
 mov [rbx],rax
@@ -923,7 +986,7 @@ ret
 sort_equ_graph:
 mov rdi,equ_graph_done+IMAGE_VA
 xor rax,rax
-mov rcx,1024
+mov rcx,2048
 db 243,170
 mov rbx,equ_graph_i+IMAGE_VA
 xor rax,rax
@@ -1071,7 +1134,7 @@ cmp rdx,1
 je sort_equ_release_next
 mov rbx,equ_graph_j+IMAGE_VA
 mov rax,[rbx]
-db 72,193,224,7
+db 72,193,224,8
 mov rdx,equ_graph_target+IMAGE_VA
 mov rdx,[rdx]
 mov rcx,rdx
@@ -1185,7 +1248,7 @@ cmp rdx,1
 je find_cycle_edge_next
 mov rbx,equ_graph_i+IMAGE_VA
 mov rax,[rbx]
-db 72,193,224,7
+db 72,193,224,8
 mov rdx,equ_graph_j+IMAGE_VA
 mov rdx,[rdx]
 mov rcx,rdx
@@ -1284,7 +1347,18 @@ mov rdx,1
 db 72,211,226
 mov rax,[rbx]
 db 72,33,208
-cmp rax,0
+mov r11,rax
+mov rax,[rbp+0]
+cmp rax,2
+mov rax,0
+mov rdx,1
+cmove rax,rdx
+and rax,r11
+mov rbx,ir_needs_layout+8+IMAGE_VA
+mov rdx,[rbx]
+or rdx,rax
+mov [rbx],rdx
+cmp r11,0
 jne branch_use_short
 mov rbx,diag_line+IMAGE_VA
 mov rax,[rbx]
@@ -1374,6 +1448,15 @@ cmp rax,rcx
 jne branch_demote_near
 jmp branch_short_emit
 branch_short_measure:
+xor rdx,rdx
+mov rcx,1
+mov rax,[rbp+64]
+cmp rax,0
+cmovne rdx,rcx
+mov rbx,ir_needs_layout+8+IMAGE_VA
+mov rax,[rbx]
+or rax,rdx
+mov [rbx],rax
 xor rax,rax
 mov [rbp+64],rax
 branch_short_emit:
@@ -1427,6 +1510,9 @@ mov r12,[rbx]
 mov r14,output_buffer+IMAGE_VA
 jmp main_loop
 branch_emit_near:
+mov rbx,ir_needs_layout+8+IMAGE_VA
+mov rax,1
+mov [rbx],rax
 mov rax,[rbp+40]
 call emit_byte
 mov rax,[rbp+56]
@@ -1458,6 +1544,34 @@ mov [rbp+64],rax
 sub r11,1
 cmp r11,0
 jne branch_disp_loop
+ret
+handle_ret:
+mov rsi,r8
+call skip_spaces
+db 15,182,22
+cmp rdx,0
+je handle_ret_none
+cmp rdx,59
+je handle_ret_none
+call parse_one
+mov rbx,op1+IMAGE_VA
+mov rax,[rbx]
+cmp rax,4
+jne syntax_error
+mov r15,[rbx+16]
+mov rax,r15
+db 72,193,232,16
+cmp rax,0
+jne range_error
+mov rax,0xc2
+call emit_byte
+mov rbx,r15
+mov r11,2
+call emit_le
+ret
+handle_ret_none:
+mov rax,0xc3
+call emit_byte
 ret
 handle_isa_fixed:
 mov rsi,r8
@@ -1504,8 +1618,6 @@ handle_push:
  mov rax,[rbx]
  cmp rax,1
  je push_register_parse
- cmp rax,5
- je push_register_parse
  cmp rax,4
  je push_immediate
  cmp rax,6
@@ -1550,12 +1662,11 @@ handle_pop:
  mov rax,[rbx]
  cmp rax,1
  je push_register_parse
- cmp rax,5
- je push_register_parse
  cmp rax,6
  jne syntax_error
  mov rdx,op_misc+IMAGE_VA
  db 0xc6,0x42,0x7c,0x02
+jmp push_register_parse
 emit_isa_opcode_plus_register:
  mov rdx,op_misc+IMAGE_VA
  mov al,[rdx+124]
@@ -1809,16 +1920,32 @@ cmp rax,1
 je muldiv_r64
 cmp rax,2
 je muldiv_r8
-jmp syntax_error
+cmp rax,5
+je muldiv_r16_opcode
+cmp rax,6
+jne syntax_error
+mov rax,0x66
+call emit_byte
+muldiv_r16_opcode:
+mov r9,[rbx+8]
+cmp r9,8
+db 15,146,193,15,182,201
+cmp rcx,1
+je muldiv_r16_no_rex
+mov rax,0x41
+call emit_byte
+muldiv_r16_no_rex:
+mov rdx,op_misc+IMAGE_VA
+mov rax,[rdx+56]
+add rax,1
+call emit_byte
+jmp muldiv_modrm
 muldiv_r64:
 mov r9,[rbx+8]
 mov rax,0x48
 cmp r9,8
-db 15,146,193,15,182,201
-cmp rcx,1
-je muldiv_rex_ready
-add rax,1
-muldiv_rex_ready:
+db 15,147,193,15,182,201
+add rax,rcx
 call emit_byte
 mov rdx,op_misc+IMAGE_VA
 mov rax,[rdx+56]
@@ -1827,20 +1954,12 @@ call emit_byte
 jmp muldiv_modrm
 muldiv_r8:
 mov r9,[rbx+8]
+cmp r9,4
+jb muldiv_r8_opcode
 mov rax,0x40
 cmp r9,8
-db 15,146,193
-cmp cl,1
-je muldiv_r8_force_check
-add rax,1
-muldiv_r8_force_check:
-cmp rax,0x40
-jne muldiv_r8_emit_rex
-cmp r9,4
-db 15,146,193
-cmp cl,1
-je muldiv_r8_opcode
-muldiv_r8_emit_rex:
+db 15,147,193,15,182,201
+add rax,rcx
 call emit_byte
 muldiv_r8_opcode:
 mov rdx,op_misc+IMAGE_VA
@@ -2422,14 +2541,13 @@ db 170
 mov rax,rcx
 ret
 string_equal:
-string_equal_loop:
 db 15,182,6,58,7
 jne string_not_equal
 cmp al,0
 je string_is_equal
 add rsi,1
 add rdi,1
-jmp string_equal_loop
+jmp string_equal
 string_not_equal:
 xor rax,rax
 ret
@@ -2441,19 +2559,15 @@ mov rsi,rax
 mov rax,[rbp+8]
 cmp rax,0x400000
 je output_limit_error
+; Pass 0 counts only. Resolving and final passes write to the output buffer.
 mov rax,[rbp+0]
-cmp rax,1
-je emit_byte_real
-mov rax,[rbp+8]
-add rax,1
-mov [rbp+8],rax
-mov rax,rsi
-ret
-emit_byte_real:
+cmp rax,0
+je emit_byte_count_only
 mov rdi,r14
 mov rax,rsi
 db 136,7
 add r14,1
+emit_byte_count_only:
 mov rax,[rbp+8]
 add rax,1
 mov [rbp+8],rax
@@ -2622,7 +2736,7 @@ mov rbx,[rdi]
 ret
 add_symbol:
 mov rax,[rbp+16]
-cmp rax,1024
+cmp rax,2048
 jne add_symbol_room
 mov rbx,diag_symbol_column+IMAGE_VA
 mov rax,[rbx]
@@ -2941,7 +3055,7 @@ expr_ast_alloc_node:
 mov rbx,expr_ast_count+IMAGE_VA
 mov rax,[rbx]
 add rax,1
-cmp rax,196608
+cmp rax,1048576
 je range_error
 mov [rbx],rax
 mov rcx,rax
@@ -3597,6 +3711,9 @@ db 86
 mov rsi,sym_buffer+IMAGE_VA
 call find_symbol
 db 94
+mov rbx,ir_needs_layout+8+IMAGE_VA
+mov rdx,1
+mov [rbx],rdx
 cmp rax,0
 je expr_symbol_unknown
 mov rbx,equ_graph_capture+IMAGE_VA
@@ -3623,7 +3740,7 @@ cmp rdx,0
 je record_equ_dependency_done
 mov rbx,equ_graph_owner+IMAGE_VA
 mov rcx,[rbx]
-db 72,193,225,4
+db 72,193,225,5
 mov rbx,symbol_found_index+IMAGE_VA
 mov rdx,[rbx]
 mov r10,rdx
@@ -3935,7 +4052,11 @@ call store_operand_ir_node
 ret
 parse_operand_mem:
 add rsi,1
+mov rbx,op_misc+IMAGE_VA
+mov [rbx+16],rsi
 call read_reg
+cmp rax,0-1
+je parse_operand_mem_absolute
 cmp rax,16
 db 15,147,193,15,182,201
 cmp rcx,1
@@ -3955,6 +4076,23 @@ je parse_operand_mem_plus
 cmp rdx,45
 je parse_operand_mem_disp
 jmp syntax_error
+parse_operand_mem_absolute:
+mov rbx,op_misc+IMAGE_VA
+mov rsi,[rbx+16]
+mov rdx,16
+mov [r15+8],rdx
+xor rax,rax
+mov [r15+16],rax
+mov [r15+24],rax
+mov [r15+32],rax
+mov [r15+40],rax
+mov [r15+48],rax
+call expr_ast_prepare
+call parse_expr
+mov [r15+16],rax
+mov rax,1
+mov [r15+24],rax
+jmp parse_operand_mem_close
 parse_operand_mem_plus:
 add rsi,1
 mov rbx,op_misc+IMAGE_VA
@@ -4208,6 +4346,8 @@ cmp rcx,1
 je emit_mem_reg_low
 add rdx,4
 emit_mem_reg_low:
+cmp r11,16
+je emit_mem_base_low
 cmp r11,8
 db 15,146,193,15,182,201
 cmp rcx,1
@@ -4249,6 +4389,8 @@ sub r15,0x100
 emit_mem_one_byte_opcode:
 mov rax,r15
 call emit_byte
+cmp r11,16
+je emit_mem_abs_disp32
 db 73,131,225,7,73,131,227,7,73,193,225,3
 mov rdx,[rbx+24]
 cmp rdx,1
@@ -4356,6 +4498,14 @@ emit_mem_sib_base:
 add rax,r11
 call emit_byte
 ret
+emit_mem_abs_disp32:
+mov rax,r9
+and rax,7
+shl rax,3
+add rax,4
+call emit_byte
+mov rax,0x25
+call emit_byte
 emit_mem_disp_bytes:
 mov rdx,[rbx+16]
 mov rcx,0x80000000
@@ -5611,7 +5761,7 @@ db (lit_dw-lit_db+1)&255,1,0,2,0,0,2,8
 db (lit_dd-lit_db+1)&255,1,0,4,0,0,2,8
 db (lit_dq-lit_db+1)&255,1,0,8,0,0,2,8
 db (lit_nop-lit_db+1)&255,27,1,1,0x90,0,1,1
-db (lit_ret-lit_db+1)&255,27,1,1,0xc3,0,1,1
+db (lit_ret-lit_db+1)&255,42,1,1,0xc3,0,1,1
 db (lit_syscall-lit_db+1)&255,27,1,2,0x0f,0x05,1,1
 db (lit_mov-lit_db+1)&255,5,0,0,0,0,0,0
 db (lit_add-lit_db+1)&255,39,3,2,0x01,0,3,3
@@ -5703,6 +5853,32 @@ db 0,27,1,2,0x0f,0x35,1,1
 db 0,27,1,2,0x0f,0x06,1,1
 db 0,27,1,2,0x0f,0x08,1,1
 db 0,27,1,2,0x0f,0x09,1,1
+
+  db ((lit_fixed_opcodes-lit_db+1+158)&255),27,1,1,0xd7,0x00,(((lit_fixed_opcodes-lit_db+1+158)>>8)&255),0 ; xlatb
+  db ((lit_fixed_opcodes-lit_db+1+164)&255),27,1,1,0xa4,0x00,(((lit_fixed_opcodes-lit_db+1+164)>>8)&255),0 ; movsb
+  db ((lit_fixed_opcodes-lit_db+1+170)&255),27,1,2,0x66,0xa4,(((lit_fixed_opcodes-lit_db+1+170)>>8)&255),0 ; movsw
+  db ((lit_fixed_opcodes-lit_db+1+176)&255),27,1,1,0xa5,0x00,(((lit_fixed_opcodes-lit_db+1+176)>>8)&255),0 ; movsd
+  db ((lit_fixed_opcodes-lit_db+1+182)&255),27,1,2,0x48,0xa5,(((lit_fixed_opcodes-lit_db+1+182)>>8)&255),0 ; movsq
+  db ((lit_fixed_opcodes-lit_db+1+188)&255),27,1,1,0xa6,0x00,(((lit_fixed_opcodes-lit_db+1+188)>>8)&255),0 ; cmpsb
+  db ((lit_fixed_opcodes-lit_db+1+194)&255),27,1,2,0x66,0xa6,(((lit_fixed_opcodes-lit_db+1+194)>>8)&255),0 ; cmpsw
+  db ((lit_fixed_opcodes-lit_db+1+200)&255),27,1,1,0xa7,0x00,(((lit_fixed_opcodes-lit_db+1+200)>>8)&255),0 ; cmpsd
+  db ((lit_fixed_opcodes-lit_db+1+206)&255),27,1,2,0x48,0xa7,(((lit_fixed_opcodes-lit_db+1+206)>>8)&255),0 ; cmpsq
+  db ((lit_fixed_opcodes-lit_db+1+212)&255),27,1,1,0xae,0x00,(((lit_fixed_opcodes-lit_db+1+212)>>8)&255),0 ; scasb
+  db ((lit_fixed_opcodes-lit_db+1+218)&255),27,1,2,0x66,0xae,(((lit_fixed_opcodes-lit_db+1+218)>>8)&255),0 ; scasw
+  db ((lit_fixed_opcodes-lit_db+1+224)&255),27,1,1,0xaf,0x00,(((lit_fixed_opcodes-lit_db+1+224)>>8)&255),0 ; scasd
+  db ((lit_fixed_opcodes-lit_db+1+230)&255),27,1,2,0x48,0xaf,(((lit_fixed_opcodes-lit_db+1+230)>>8)&255),0 ; scasq
+  db ((lit_fixed_opcodes-lit_db+1+236)&255),27,1,1,0xaa,0x00,(((lit_fixed_opcodes-lit_db+1+236)>>8)&255),0 ; stosb
+  db ((lit_fixed_opcodes-lit_db+1+242)&255),27,1,2,0x66,0xaa,(((lit_fixed_opcodes-lit_db+1+242)>>8)&255),0 ; stosw
+  db ((lit_fixed_opcodes-lit_db+1+248)&255),27,1,1,0xab,0x00,(((lit_fixed_opcodes-lit_db+1+248)>>8)&255),0 ; stosd
+  db ((lit_fixed_opcodes-lit_db+1+254)&255),27,1,2,0x48,0xab,(((lit_fixed_opcodes-lit_db+1+254)>>8)&255),0 ; stosq
+  db ((lit_fixed_opcodes-lit_db+1+260)&255),27,1,1,0xac,0x00,(((lit_fixed_opcodes-lit_db+1+260)>>8)&255),0 ; lodsb
+  db ((lit_fixed_opcodes-lit_db+1+266)&255),27,1,2,0x66,0xac,(((lit_fixed_opcodes-lit_db+1+266)>>8)&255),0 ; lodsw
+  db ((lit_fixed_opcodes-lit_db+1+272)&255),27,1,1,0xad,0x00,(((lit_fixed_opcodes-lit_db+1+272)>>8)&255),0 ; lodsd
+  db ((lit_fixed_opcodes-lit_db+1+278)&255),27,1,2,0x48,0xad,(((lit_fixed_opcodes-lit_db+1+278)>>8)&255),0 ; lodsq
+  db ((lit_fixed_opcodes-lit_db+1+284)&255),27,1,2,0x66,0x98,(((lit_fixed_opcodes-lit_db+1+284)>>8)&255),0 ; cbw
+  db ((lit_fixed_opcodes-lit_db+1+288)&255),27,1,1,0x98,0x00,(((lit_fixed_opcodes-lit_db+1+288)>>8)&255),0 ; cwde
+  db ((lit_fixed_opcodes-lit_db+1+293)&255),27,1,2,0x66,0x99,(((lit_fixed_opcodes-lit_db+1+293)>>8)&255),0 ; cwd
+  db ((lit_fixed_opcodes-lit_db+1+297)&255),27,1,1,0x9b,0x00,(((lit_fixed_opcodes-lit_db+1+297)>>8)&255),0 ; wait
 db 0,0,0,0,0,0,0,0
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
@@ -5721,8 +5897,10 @@ lit_hex_digits:
 db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
 lit_equ:
 db 101,113,117,0
+lit_fixed_opcodes:
 fixed_opcode_names:
-db 99,108,99,0,115,116,99,0,99,109,99,0,99,108,100,0,115,116,100,0,99,108,105,0,115,116,105,0,104,108,116,0,105,110,116,51,0,105,110,116,49,0,108,101,97,118,101,0,114,101,116,102,0,112,117,115,104,102,113,0,112,111,112,102,113,0,115,97,104,102,0,108,97,104,102,0,99,100,113,101,0,99,113,111,0,99,112,117,105,100,0,114,100,116,115,99,0,114,100,109,115,114,0,119,114,109,115,114,0,114,100,112,109,99,0,117,100,50,0,101,109,109,115,0,115,121,115,101,110,116,101,114,0,115,121,115,101,120,105,116,0,99,108,116,115,0,105,110,118,100,0,119,98,105,110,118,100,0
+ db 99,108,99,0,115,116,99,0,99,109,99,0,99,108,100,0,115,116,100,0,99,108,105,0,115,116,105,0,104,108,116,0,105,110,116,51,0,105,110,116,49,0,108,101,97,118,101,0,114,101,116,102,0,112,117,115,104,102,113,0,112,111,112,102,113,0,115,97,104,102,0,108,97,104,102,0,99,100,113,101,0,99,113,111,0,99,112,117,105,100,0,114,100,116,115,99,0,114,100,109,115,114,0,119,114,109,115,114,0,114,100,112,109,99,0,117,100,50,0,101,109,109,115,0,115,121,115,101,110,116,101,114,0,115,121,115,101,120,105,116,0,99,108,116,115,0,105,110,118,100,0,119,98,105,110,118,100,0,120,108,97,116,98,0,109,111,118,115,98,0,109,111,118,115,119,0,109,111,118,115,100,0,109,111,118,115,113,0,99,109,112,115,98,0,99,109,112,115,119,0,99,109,112,115,100,0,99,109,112,115,113,0,115,99,97,115,98,0,115,99,97,115,119,0,115,99,97,115,100,0,115,99,97,115,113,0,115,116,111,115,98,0,115,116,111,115,119,0,115,116,111,115,100,0,115,116,111,115,113,0,108,111,100,115,98,0,108,111,100,115,119,0,108,111,100,115,100,0,108,111,100,115,113,0,99,98,119,0,99,119,100,101,0,99,119,100,0,119,97,105,116,0
+
 reg_table:
 db 114,97,120,0,0,0,0,0,114,99,120,0,0,0,0,0,114,100,120,0,0,0,0,0,114,98,120,0,0,0,0,0,114,115,112,0,0,0,0,0,114,98,112,0,0,0,0,0,114,115,105,0,0,0,0,0,114,100,105,0,0,0,0,0,114,56,0,0,0,0,0,0,114,57,0,0,0,0,0,0,114,49,48,0,0,0,0,0,114,49,49,0,0,0,0,0,114,49,50,0,0,0,0,0,114,49,51,0,0,0,0,0,114,49,52,0,0,0,0,0,114,49,53,0,0,0,0,0,97,108,0,0,0,0,0,0,99,108,0,0,0,0,0,0,100,108,0,0,0,0,0,0,98,108,0,0,0,0,0,0,115,112,108,0,0,0,0,0,98,112,108,0,0,0,0,0,115,105,108,0,0,0,0,0,100,105,108,0,0,0,0,0,114,56,98,0,0,0,0,0,114,57,98,0,0,0,0,0,114,49,48,98,0,0,0,0,114,49,49,98,0,0,0,0,114,49,50,98,0,0,0,0,114,49,51,98,0,0,0,0,114,49,52,98,0,0,0,0,114,49,53,98,0,0,0,0,101,97,120,0,0,0,0,0,101,99,120,0,0,0,0,0,101,100,120,0,0,0,0,0,101,98,120,0,0,0,0,0,101,115,112,0,0,0,0,0,101,98,112,0,0,0,0,0,101,115,105,0,0,0,0,0,101,100,105,0,0,0,0,0,114,56,100,0,0,0,0,0,114,57,100,0,0,0,0,0,114,49,48,100,0,0,0,0,114,49,49,100,0,0,0,0,114,49,50,100,0,0,0,0,114,49,51,100,0,0,0,0,114,49,52,100,0,0,0,0,114,49,53,100,0,0,0,0,97,120,0,0,0,0,0,0,99,120,0,0,0,0,0,0,100,120,0,0,0,0,0,0,98,120,0,0,0,0,0,0,115,112,0,0,0,0,0,0,98,112,0,0,0,0,0,0,115,105,0,0,0,0,0,0,100,105,0,0,0,0,0,0,114,56,119,0,0,0,0,0,114,57,119,0,0,0,0,0,114,49,48,119,0,0,0,0,114,49,49,119,0,0,0,0,114,49,50,119,0,0,0,0,114,49,51,119,0,0,0,0,114,49,52,119,0,0,0,0,114,49,53,119,0,0,0,0
 msg_input:

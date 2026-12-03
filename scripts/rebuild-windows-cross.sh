@@ -2,7 +2,9 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-mkdir -p build
-./bin/linux-x86_64/ruasm src/generated/windows/ruasm-windows.asm -o build/ruasm.exe --quiet
-cmp bin/windows-x86_64/ruasm.exe build/ruasm.exe
-echo 'PASS: Windows PE rebuilt byte-for-byte by the Linux compiler'
+compiler=./bin/linux-x86_64/ruasm
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+"$compiler" src/generated/windows/ruasm-windows.asm -o "$tmp" --quiet
+cmp "$tmp" bin/windows-x86_64/ruasm.exe
+echo 'PASS: Windows PE cross-source rebuild is byte-identical'

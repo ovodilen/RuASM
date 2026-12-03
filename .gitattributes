@@ -5,8 +5,8 @@ LICENSE text eol=lf
 *.md text eol=lf
 *.json text eol=lf
 *.sh text eol=lf
-*.ps1 text eol=lf
-*.cff text eol=lf
+*.ebnf text eol=lf
+*.bin binary
 *.exe binary
 bin/linux-x86_64/ruasm binary
 SHA256SUMS text eol=lf

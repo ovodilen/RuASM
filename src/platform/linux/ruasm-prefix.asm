@@ -9,7 +9,7 @@ db ((file_end-file_start)>>0)&255,((file_end-file_start)>>8)&255,((file_end-file
 
 ; RUASM 1.4.0-alpha1 self-hosting core. Source via the native CLI below (stdin path is legacy).
 ; Multi-scan layout: symbol/EQU convergence, monotonic short-branch relaxation, final emission.
-; Symbol table (1024 entries), integer expressions (+ - << >> & | parentheses),
+; Symbol table (2048 entries), integer expressions (+ - << >> & | parentheses),
 ; DB, integer ISA subset, JMP/JE/JNE short/near relaxation and CALL rel32.
 ; The compiler is built through predecessor, transition and fixed-point stages.
 
@@ -24,127 +24,133 @@ token_buffer equ bss+0x001000
 output_buffer equ bss+0x002000
 label_table equ bss+0x402000
 ; 0x416000 label-table cycle snapshots, then the 1 MiB source buffer
-branch_cycle_snapshot_a equ bss+0x416000
-branch_cycle_snapshot_b equ bss+0x41a000
-branch_short_map equ bss+0x420000
-branch_forced_map equ bss+0x440000
-; 0x460000 one MiB source text
-temp_path equ bss+0x560000
-number_buffer equ bss+0x561000
-time_start equ bss+0x562000
-time_end equ bss+0x562010
-cli_state equ bss+0x563000
-default_output_path equ bss+0x564000
-op1 equ bss+0x565000
-op2 equ bss+0x565040
-op_misc equ bss+0x565080
-sym_buffer equ bss+0x566000
-name_buffer equ bss+0x566100
-regbuf equ bss+0x566200
+branch_cycle_snapshot_a equ bss+0x436000
+branch_cycle_snapshot_b equ bss+0x43a000
+branch_short_map equ bss+0x440000
+branch_forced_map equ bss+0x460000
+; 0x480000 one MiB source text
+temp_path equ bss+0x580000
+number_buffer equ bss+0x581000
+time_start equ bss+0x582000
+time_end equ bss+0x582010
+cli_state equ bss+0x583000
+default_output_path equ bss+0x584000
+op1 equ bss+0x585000
+op2 equ bss+0x585040
+op_misc equ bss+0x585080
+sym_buffer equ bss+0x586000
+name_buffer equ bss+0x586100
+regbuf equ bss+0x586200
 ; Scalar state block.
-equ_source equ bss+0x567000
-equ_changed equ bss+0x567008
-equ_iterations equ bss+0x567010
-diag_line equ bss+0x567018
-diag_column equ bss+0x567020
-branch_short_count equ bss+0x567028
-expr_unresolved equ bss+0x567030
-diag_code equ bss+0x567038
-diag_symbol_column equ bss+0x567040
-branch_layout_shrink equ bss+0x567048
-branch_cycle_history equ bss+0x567050
-branch_cycle_size_a equ bss+0x567058
-branch_cycle_size_b equ bss+0x567060
-branch_cycle_short_a equ bss+0x567068
-branch_cycle_short_b equ bss+0x567070
-branch_cycle_count_a equ bss+0x567078
-branch_cycle_count_b equ bss+0x567080
-line_source_pointer equ bss+0x567088
-line_source_number equ bss+0x567090
-equ_reverse_index equ bss+0x567098
-equ_saved_r12 equ bss+0x5670a0
-equ_saved_r14 equ bss+0x5670a8
-equ_graph_capture equ bss+0x5670b0
-equ_graph_owner equ bss+0x5670b8
-equ_graph_built equ bss+0x5670c0
-equ_graph_index equ bss+0x5670c8
-equ_graph_i equ bss+0x5670d0
-equ_graph_j equ bss+0x5670d8
-equ_graph_target equ bss+0x5670e0
-equ_graph_found equ bss+0x5670e8
-equ_graph_equ_count equ bss+0x5670f0
-equ_graph_order_count equ bss+0x5670f8
-equ_graph_order_index equ bss+0x567100
-symbol_found_index equ bss+0x567108
-symbol_found_saved_rbx equ bss+0x567110
-equ_graph_saved_entry equ bss+0x567118
-ir_count equ bss+0x567120
-ir_cursor equ bss+0x567128
-ir_current_meta equ bss+0x567130
-ir_active equ bss+0x567138
-ir_source_base equ bss+0x567140
-ir_offset equ bss+0x567148
-operand_ir_slot equ bss+0x567150
-operand_source_offset equ bss+0x567158
-operand_token_length equ bss+0x567160
-expr_ast_enabled equ bss+0x567168
-expr_ast_depth equ bss+0x567170
-expr_ast_count equ bss+0x567178
-expr_ast_build_sp equ bss+0x567180
-expr_ast_start_id equ bss+0x567188
-expr_ast_target equ bss+0x567190
-expr_ast_temp_ptr equ bss+0x567198
-expr_ast_temp_len equ bss+0x5671a0
-expr_ast_temp_op equ bss+0x5671a8
-expr_ast_eval_start equ bss+0x5671b0
-expr_ast_eval_end equ bss+0x5671b8
-expr_ast_eval_index equ bss+0x5671c0
-expr_ast_eval_sp equ bss+0x5671c8
-expr_ast_eval_source equ bss+0x5671d0
-expr_ast_eval_symbol_len equ bss+0x5671d8
-expr_ast_eval_value equ bss+0x5671e0
-expr_ast_temp_left equ bss+0x5671e8
-expr_ast_temp_right equ bss+0x5671f0
-expr_ast_eval_symbol_entry equ bss+0x5671f8
-expr_ast_name_used equ bss+0x567200
-expr_ast_generic_mode equ bss+0x567208
-expr_ast_generic_cached equ bss+0x567210
-ir_needs_layout equ bss+0x567218
-; EQU line arrays, expression stacks and the 1024x1024 EQU graph.
-equ_line_ptrs equ bss+0x568000
-equ_line_numbers equ bss+0x56a000
-expr_ast_build_stack equ bss+0x56c000
-expr_ast_eval_stack equ bss+0x574000
-expr_ast_build_base equ bss+0x57c000
-equ_graph_bits equ bss+0x586000
-equ_graph_counts equ bss+0x5a6000
-equ_graph_remaining equ bss+0x5a8000
-equ_graph_order equ bss+0x5aa000
-equ_graph_done equ bss+0x5ac000
-; 256 symbol-hash buckets and the separate collision-link array.
-symbol_buckets equ bss+0x5be000
-symbol_links equ bss+0x5bf000
+equ_source equ bss+0x587000
+equ_changed equ bss+0x587008
+equ_iterations equ bss+0x587010
+diag_line equ bss+0x587018
+diag_column equ bss+0x587020
+branch_short_count equ bss+0x587028
+expr_unresolved equ bss+0x587030
+diag_code equ bss+0x587038
+diag_symbol_column equ bss+0x587040
+branch_layout_shrink equ bss+0x587048
+branch_cycle_history equ bss+0x587050
+branch_cycle_size_a equ bss+0x587058
+branch_cycle_size_b equ bss+0x587060
+branch_cycle_short_a equ bss+0x587068
+branch_cycle_short_b equ bss+0x587070
+branch_cycle_count_a equ bss+0x587078
+branch_cycle_count_b equ bss+0x587080
+branch_cycle_words_a equ bss+0x587228
+branch_cycle_words_b equ bss+0x587230
+line_source_pointer equ bss+0x587088
+line_source_number equ bss+0x587090
+equ_reverse_index equ bss+0x587098
+equ_saved_r12 equ bss+0x5870a0
+equ_saved_r14 equ bss+0x5870a8
+equ_graph_capture equ bss+0x5870b0
+equ_graph_owner equ bss+0x5870b8
+equ_graph_built equ bss+0x5870c0
+equ_graph_index equ bss+0x5870c8
+equ_graph_i equ bss+0x5870d0
+equ_graph_j equ bss+0x5870d8
+equ_graph_target equ bss+0x5870e0
+equ_graph_found equ bss+0x5870e8
+equ_graph_equ_count equ bss+0x5870f0
+equ_graph_order_count equ bss+0x5870f8
+equ_graph_order_index equ bss+0x587100
+symbol_found_index equ bss+0x587108
+symbol_found_saved_rbx equ bss+0x587110
+equ_graph_saved_entry equ bss+0x587118
+ir_count equ bss+0x587120
+ir_cursor equ bss+0x587128
+ir_current_meta equ bss+0x587130
+ir_active equ bss+0x587138
+ir_source_base equ bss+0x587140
+ir_offset equ bss+0x587148
+operand_ir_slot equ bss+0x587150
+operand_source_offset equ bss+0x587158
+operand_token_length equ bss+0x587160
+expr_ast_enabled equ bss+0x587168
+expr_ast_depth equ bss+0x587170
+expr_ast_count equ bss+0x587178
+expr_ast_build_sp equ bss+0x587180
+expr_ast_start_id equ bss+0x587188
+expr_ast_target equ bss+0x587190
+expr_ast_temp_ptr equ bss+0x587198
+expr_ast_temp_len equ bss+0x5871a0
+expr_ast_temp_op equ bss+0x5871a8
+expr_ast_eval_start equ bss+0x5871b0
+expr_ast_eval_end equ bss+0x5871b8
+expr_ast_eval_index equ bss+0x5871c0
+expr_ast_eval_sp equ bss+0x5871c8
+expr_ast_eval_source equ bss+0x5871d0
+expr_ast_eval_symbol_len equ bss+0x5871d8
+expr_ast_eval_value equ bss+0x5871e0
+expr_ast_temp_left equ bss+0x5871e8
+expr_ast_temp_right equ bss+0x5871f0
+expr_ast_eval_symbol_entry equ bss+0x5871f8
+expr_ast_name_used equ bss+0x587200
+expr_ast_generic_mode equ bss+0x587208
+expr_ast_generic_cached equ bss+0x587210
+ir_needs_layout equ bss+0x587218
+; The 8-byte slot immediately after ir_needs_layout is used as the zero-displacement branch fast-path proof flag.
+; 2048-entry EQU metadata and a 2048x2048-bit dependency matrix.
+equ_line_ptrs equ bss+0x588000
+equ_line_numbers equ bss+0x58c000
+expr_ast_build_stack equ bss+0x590000
+expr_ast_eval_stack equ bss+0x598000
+expr_ast_build_base equ bss+0x5a0000
+equ_graph_bits equ bss+0x5aa000
+; Reuse the dependency-matrix scratch after graph sorting for exact branch-cycle snapshots.
+branch_cycle_map_a equ bss+0x5aa000
+branch_cycle_map_b equ bss+0x5ca000
+equ_graph_counts equ bss+0x62a000
+equ_graph_remaining equ bss+0x62e000
+equ_graph_order equ bss+0x632000
+equ_graph_done equ bss+0x636000
+; 256 symbol-hash buckets and 2048 collision links.
+symbol_buckets equ bss+0x638000
+symbol_links equ bss+0x63a000
 ; One 8-byte Statement IR v4 record per physical line.
-statement_ir equ bss+0x600000
-typed_operand_ir equ bss+0xe00000
-typed_expr_meta_ir equ bss+0x1e00000
-expression_ast_ir equ bss+0x2e00000
-expression_ast_names equ bss+0x3e00000
-generic_expr_meta equ bss+0x4600000
+statement_ir equ bss+0x640000
+typed_operand_ir equ bss+0xe40000
+typed_expr_meta_ir equ bss+0x1e40000
+expression_ast_ir equ bss+0x2e40000
+expression_ast_names equ bss+0x3e40000
+generic_expr_meta equ bss+0x4640000
 ; Sparse list of touched short-branch map words; the listed map prevents duplicates.
 
 _start:
  db 0xfc                         ; cld
  mov rax,0
  mov rdi,0
- mov rsi,bss+0x460000+IMAGE_VA
+ mov rsi,bss+0x480000+IMAGE_VA
  mov rdx,0x100000
  syscall
  cmp rax,0
  je finish_output
  cmp rax,0x100000
  je input_error
- mov r12,bss+0x460000+IMAGE_VA
+ mov r12,bss+0x480000+IMAGE_VA
  mov rbx,equ_source+IMAGE_VA
  mov [rbx],r12
  mov r13,r12
@@ -262,6 +268,9 @@ branch_freeze_short_loop:
  mov rax,1
  mov [rbx],rax
 pass_resolve_restart:
+ mov rbx,ir_needs_layout+8+IMAGE_VA
+ xor rax,rax
+ mov [rbx],rax
  mov rbx,branch_layout_shrink+IMAGE_VA
  xor rax,rax
  mov [rbx],rax
@@ -305,6 +314,26 @@ pass_equ_status_scan:
  add rcx,1
  jmp pass_equ_status_scan
 pass_equ_status_ready:
+ ; Fast path proof: no EQU, no expression symbols, no near/previously-short
+ ; branches, at least one newly-shortened branch, and all rel8 values are zero.
+ mov rbx,equ_graph_equ_count+IMAGE_VA
+ mov rax,[rbx]
+ mov rbx,ir_needs_layout+8+IMAGE_VA
+ mov rdx,[rbx]
+ or rax,rdx
+ mov rbx,branch_short_count+IMAGE_VA
+ mov rdx,[rbx]
+ mov rcx,1
+ cmp rdx,0
+ cmove rax,rcx
+ cmp rax,0
+ mov rax,1
+ mov rbx,ir_needs_layout+8+IMAGE_VA
+ mov rdx,2
+ cmove rax,rdx
+ mov [rbx],rax
+ cmp rax,2
+ je finish_file
  mov rbx,diag_line+IMAGE_VA
  xor rax,rax
  mov [rbx],rax

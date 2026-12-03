@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ruasm.invalid/schemas/ruasm-features-v30.schema.json",
-  "title": "RUASM feature manifest v30 (1 MiB source and 4 MiB output capacity)",
+  "$id": "https://ruasm.invalid/schemas/ruasm-features-v35.schema.json",
+  "title": "RUASM feature manifest v35 (1.12.6 performance and memory qualification)",
   "type": "object",
   "required": [
     "schema_version",
@@ -24,7 +24,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 30
+      "const": 35
     },
     "compiler": {
       "type": "object",
@@ -40,7 +40,8 @@
           "const": "RUASM"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "const": "1.12.6"
         },
         "host": {
           "type": "string"
@@ -372,18 +373,26 @@
           "type": "array",
           "items": {
             "enum": [
-              "MUL r64",
               "MUL r8",
-              "IMUL r64",
+              "MUL r16",
+              "MUL r32",
+              "MUL r64",
               "IMUL r8",
-              "DIV r64",
+              "IMUL r16",
+              "IMUL r32",
+              "IMUL r64",
               "DIV r8",
-              "IDIV r64",
-              "IDIV r8"
+              "DIV r16",
+              "DIV r32",
+              "DIV r64",
+              "IDIV r8",
+              "IDIV r16",
+              "IDIV r32",
+              "IDIV r64"
             ]
           },
-          "minItems": 8,
-          "maxItems": 8,
+          "minItems": 16,
+          "maxItems": 16,
           "uniqueItems": true
         },
         "alu": {
@@ -482,11 +491,12 @@
               "JLE label",
               "JG label",
               "JZ label",
-              "JNZ label"
+              "JNZ label",
+              "RET imm16"
             ]
           },
-          "minItems": 20,
-          "maxItems": 20,
+          "minItems": 21,
+          "maxItems": 21,
           "uniqueItems": true
         },
         "branch_encoding": {
@@ -893,6 +903,64 @@
             }
           },
           "additionalProperties": false
+        },
+        "stack": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "PUSH r64",
+              "PUSH r16",
+              "PUSH imm8",
+              "PUSH imm32",
+              "POP r64",
+              "POP r16"
+            ]
+          },
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "Exact accepted PUSH/POP forms for RUASM 1.12.1."
+        },
+        "ret_immediate": {
+          "type": "object",
+          "description": "RUASM 1.12.1 RET imm16 form: C2 iw, unsigned 16-bit little-endian immediate.",
+          "required": [
+            "mnemonics",
+            "operand_form",
+            "range",
+            "encoding_hex",
+            "byte_order",
+            "signed"
+          ],
+          "properties": {
+            "mnemonics": {
+              "type": "array",
+              "items": {
+                "const": "RET"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "operand_form": {
+              "const": "imm16"
+            },
+            "range": {
+              "const": [
+                0,
+                65535
+              ]
+            },
+            "encoding_hex": {
+              "const": "c2 iw"
+            },
+            "byte_order": {
+              "const": "little-endian"
+            },
+            "signed": {
+              "const": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -912,7 +980,9 @@
         "cmovcc",
         "extend_source",
         "byte_order_encoding",
-        "bit_operations"
+        "bit_operations",
+        "stack",
+        "ret_immediate"
       ]
     },
     "memory": {
@@ -927,7 +997,8 @@
         "optional_index",
         "optional_scale",
         "optional_displacement",
-        "operand_width_policy"
+        "operand_width_policy",
+        "absolute_disp32"
       ],
       "properties": {
         "addressing": {
@@ -966,6 +1037,45 @@
         },
         "operand_width_policy": {
           "const": "inferred-from-register"
+        },
+        "absolute_disp32": {
+          "type": "object",
+          "required": [
+            "syntax",
+            "operand_kind",
+            "base_register_index",
+            "displacement",
+            "sign_extension",
+            "encoding",
+            "address_range"
+          ],
+          "properties": {
+            "syntax": {
+              "const": "[disp32]"
+            },
+            "operand_kind": {
+              "const": 3
+            },
+            "base_register_index": {
+              "const": 16
+            },
+            "displacement": {
+              "const": "signed-32-bit"
+            },
+            "sign_extension": {
+              "const": "to-64-bits"
+            },
+            "encoding": {
+              "const": "modrm_mod00_rm100_sib_base101_index100_disp32"
+            },
+            "address_range": {
+              "const": [
+                -2147483648,
+                2147483647
+              ]
+            }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": true
@@ -980,7 +1090,7 @@
       ],
       "properties": {
         "max_count": {
-          "const": 1024
+          "const": 2048
         },
         "resolution": {
           "const": "dependency-graph-plus-fixed-point-layout-and-monotonic-branch-relaxation"
@@ -1293,7 +1403,7 @@
               "const": "label_target"
             },
             "5": {
-              "const": "single_gpr_r8_or_r64"
+              "const": "single_gpr_r8_r16_r32_r64"
             },
             "6": {
               "const": "stack_register_or_push_immediate"
@@ -1788,12 +1898,64 @@
             "CMOVCC",
             "BSWAP",
             "MOVZX",
-            "MOVSX"
+            "MOVSX",
+            "PUSH",
+            "POP",
+            "MUL",
+            "IMUL",
+            "DIV",
+            "IDIV"
           ],
           "additionalProperties": {
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "properties": {
+            "PUSH": {
+              "const": [
+                "r16",
+                "r64"
+              ]
+            },
+            "POP": {
+              "const": [
+                "r16",
+                "r64"
+              ]
+            },
+            "MUL": {
+              "const": [
+                "r8",
+                "r16",
+                "r32",
+                "r64"
+              ]
+            },
+            "IMUL": {
+              "const": [
+                "r8",
+                "r16",
+                "r32",
+                "r64"
+              ]
+            },
+            "DIV": {
+              "const": [
+                "r8",
+                "r16",
+                "r32",
+                "r64"
+              ]
+            },
+            "IDIV": {
+              "const": [
+                "r8",
+                "r16",
+                "r32",
+                "r64"
+              ]
             }
           }
         },

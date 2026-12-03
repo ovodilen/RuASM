@@ -1,16 +1,16 @@
 #!/bin/sh
-# Compose the compact public distribution's Linux and Windows translation units.
+# Compose platform executables from one shared core.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-
 compose() {
   prefix=$1
   suffix=$2
   output=$3
   tmp="$output.compose.tmp"
-  mkdir -p "$(dirname "$output")"
   cat "$prefix" src/core/ruasm-core.asm "$suffix" > "$tmp"
+  # Generated translation units are compact source artifacts. Human-readable
+  # comments remain in core/ and platform fragments; generated files omit them.
   awk '
     function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
     function hexvalue(s, i, d, n, c) {
@@ -46,6 +46,9 @@ compose() {
       }
     }
   ' "$tmp" > "$tmp.compact"
+  # Merge adjacent literal DB byte rows in the generated translation unit.
+  # This preserves the emitted byte stream while keeping the source below the
+  # compiler's fixed 1048575-byte input limit.
   awk '
     function flush_db() { if (pending != "") print "db " pending; pending="" }
     /^db [0-9][0-9,]*$/ {
@@ -61,11 +64,10 @@ compose() {
   mv -f "$tmp.merged" "$tmp"
   rm -f "$tmp.compact"
   bytes=$(wc -c < "$tmp")
-  [ "$bytes" -le 1048575 ] || { echo "ERROR: source exceeds RUASM's 1048575-byte input limit ($bytes bytes)" >&2; exit 1; }
+  [ "$bytes" -le 1048575 ] || { echo "ERROR: compact source exceeds the 1048575-byte RUASM input limit ($bytes bytes)" >&2; exit 1; }
   cmp -s "$tmp" "$output" || mv -f "$tmp" "$output"
   rm -f "$tmp"
 }
-
 compose src/platform/linux/ruasm-prefix.asm src/platform/linux/ruasm-suffix.asm src/generated/linux/ruasm.asm
 compose src/platform/windows/ruasm-prefix.asm src/platform/windows/ruasm-suffix.asm src/generated/windows/ruasm-windows.asm
-printf 'PASS: public Linux and Windows translation units composed from the shared core\n'
+printf 'PASS: Linux and Windows sources composed from one shared core\n'

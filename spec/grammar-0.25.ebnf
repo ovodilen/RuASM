@@ -1,0 +1,182 @@
+(* RUASM 1.12.4 canonical source grammar (specification 0.34; CMOVcc and bit-operation mnemonics use the shared instruction token class), EBNF.
+   This is the canonical subset agents should emit. Parser limits and semantic
+   restrictions are specified in RUASM-LANGUAGE-SPEC-0.34.md. *)
+
+source           = { line }, [ unterminated_line ] ;
+line             = line_content, newline ;
+unterminated_line = line_content ;
+line_content     = [ hspace ], [ statement ], [ hspace ], [ comment ] ;
+statement        = label | equ | data_directive | instruction ;
+label            = identifier, ":" ;
+equ              = identifier, hspace, "equ", hspace, expression ;
+data_directive   = db | dw | dd | dq ;
+db               = "db", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
+dw               = "dw", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
+dd               = "dd", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
+dq               = "dq", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
+instruction      = no_operand
+                 | ret_instruction
+                 | stack_instruction
+                 | one_operand
+                 | two_operands
+                 | branch_instruction ;
+stack_instruction = push_instruction | pop_instruction ;
+push_instruction = "push", hspace, (register16 | register64 | immediate) ;
+pop_instruction  = "pop", hspace, (register16 | register64) ;
+ret_instruction  = "ret", [ hspace, immediate ] ;
+no_operand       = "nop" | "syscall" | "clc" | "stc" | "cmc" | "cld"
+                 | "std" | "cli" | "sti" | "hlt" | "int3" | "int1" | "leave"
+                 | "retf" | "pushfq" | "popfq" | "sahf" | "lahf" | "cdqe"
+                 | "cqo" | "cpuid" | "rdtsc" | "rdmsr" | "wrmsr" | "rdpmc"
+                 | "ud2" | "emms" | "sysenter" | "sysexit" | "clts" | "invd"
+                 | "wbinvd" | "xlatb" | "movsb" | "movsw" | "movsd" | "movsq"
+                 | "cmpsb" | "cmpsw" | "cmpsd" | "cmpsq" | "scasb" | "scasw"
+                 | "scasd" | "scasq" | "stosb" | "stosw" | "stosd" | "stosq"
+                 | "lodsb" | "lodsw" | "lodsd" | "lodsq" | "cbw" | "cwde"
+                 | "cwd" | "wait" ;
+
+one_operand      = unary_instruction, hspace, operand
+                 | group3_instruction, hspace, operand
+                 | setcc_instruction ;
+setcc_instruction = setcc_mnemonic, hspace, setcc_destination ;
+setcc_destination = register8 | memory ;
+setcc_mnemonic   = "seto" | "setno" | "setb" | "setae" | "sete" | "setne"
+                 | "setbe" | "seta" | "sets" | "setns" | "setp" | "setnp"
+                 | "setl" | "setge" | "setle" | "setg" | "setz" | "setnz" ;
+two_operands     = two_operand_instruction, hspace, operand, [ hspace ], ",", [ hspace ], operand
+                 | cmovcc_instruction ;
+cmovcc_instruction = cmovcc_mnemonic, hspace, cmovcc_destination, [ hspace ], ",", [ hspace ], cmovcc_source ;
+cmovcc_mnemonic = "cmovo" | "cmovno" | "cmovb" | "cmovae" | "cmove" | "cmovne"
+                 | "cmovbe" | "cmova" | "cmovs" | "cmovns" | "cmovp" | "cmovnp"
+                 | "cmovl" | "cmovge" | "cmovle" | "cmovg" | "cmovz" | "cmovnz" ;
+cmovcc_destination = register16 | register32 | register64 ;
+cmovcc_source = register16 | register32 | register64 | memory ;
+branch_instruction = branch_mnemonic, hspace, identifier ;
+
+unary_instruction = "inc" | "dec" | "not" | "neg" | "bswap" ;
+group3_instruction = "mul" | "imul" | "div" | "idiv" ;
+(* Group-3 takes exactly one GPR operand; valid width is r8, r16, r32 or r64. *)
+two_operand_instruction = "mov" | "add" | "adc" | "sbb" | "sub"
+                        | "and" | "or" | "xor" | "cmp" | "test"
+                        | "lea" | "xchg" | "movzx" | "movsx"
+                        | "shl" | "shr" | "sar" | "rol" | "ror" | "rcl" | "rcr"
+                        | "bt" | "bts" | "btr" | "btc" ;
+branch_mnemonic  = "jmp" | "call" | "jo" | "jno" | "jb" | "jae"
+                 | "je" | "jne" | "jbe" | "ja" | "js" | "jns"
+                 | "jp" | "jnp" | "jl" | "jge" | "jle" | "jg"
+                 | "jz" | "jnz" ;
+
+operand          = register64 | register32 | register16 | register8 | immediate | memory ;
+immediate        = expression ;
+memory           = "[", ( register64, [ ("+", register64, [ "*", scale ], [ ("+" | "-"), expression ]) | (("+" | "-"), expression) ]
+                        | expression ), "]" ;
+scale            = "1" | "2" | "4" | "8" ;
+
+expression       = bit_or ;
+bit_or           = bit_and, { "|", bit_and } ;
+bit_and          = shift, { "&", shift } ;
+shift            = additive, { ("<<" | ">>"), additive } ;
+additive         = unary, { ("+" | "-"), unary } ;
+unary            = { "+" | "-" }, primary ;
+primary          = decimal | hexadecimal | identifier | "(", expression, ")" ;
+
+decimal          = digit, { digit } ;
+hexadecimal      = ("0x" | "0X"), hex_digit, { hex_digit } ;
+identifier       = ident_start, { ident_continue } ;
+ident_start      = letter | "_" ;
+ident_continue   = letter | digit | "_" ;
+
+register64       = "rax" | "rcx" | "rdx" | "rbx" | "rsp" | "rbp"
+                 | "rsi" | "rdi" | "r8" | "r9" | "r10" | "r11"
+                 | "r12" | "r13" | "r14" | "r15" ;
+register32       = "eax" | "ecx" | "edx" | "ebx" | "esp" | "ebp"
+                 | "esi" | "edi" | "r8d" | "r9d" | "r10d" | "r11d"
+                 | "r12d" | "r13d" | "r14d" | "r15d" ;
+register16       = "ax" | "cx" | "dx" | "bx" | "sp" | "bp"
+                 | "si" | "di" | "r8w" | "r9w" | "r10w" | "r11w"
+                 | "r12w" | "r13w" | "r14w" | "r15w" ;
+register8        = "al" | "cl" | "dl" | "bl" | "spl" | "bpl" | "sil" | "dil"
+                 | "r8b" | "r9b" | "r10b" | "r11b" | "r12b" | "r13b" | "r14b" | "r15b" ;
+
+comment          = ";", { ? any byte except newline ? } ;
+hspace           = (" " | tab), { " " | tab } ;
+newline          = LF | CR, LF ;
+digit            = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+hex_digit        = digit | "a" | "b" | "c" | "d" | "e" | "f"
+                 | "A" | "B" | "C" | "D" | "E" | "F" ;
+letter           = "a".."z" | "A".."Z" ;
+
+(* Semantic filters omitted from the grammar:
+   - DB/DW/DD/DQ expressions must fit the directive widths (1/2/4/8 bytes), emit little-endian, and be comma-separated; overflow is E_RANGE.
+   - Every mnemonic in no_operand has exactly zero operands. This includes fixed/control instructions and the implicit-operand string/conversion instructions; REP/REPE/REPNE prefixes are not in this grammar.
+   - RET is the one instruction with an optional operand: no operand encodes C3; one immediate expression must evaluate to 0..65535 and encodes C2 iw in little-endian order. Any other RET operand class is E_SYNTAX; an out-of-range immediate is E_RANGE.
+   - In 64-bit mode PUSH accepts r16/r64 and signed immediate values encodable as imm8 or imm32; POP accepts r16/r64. PUSH/POP r32, memory forms and other operand classes are rejected with E_SYNTAX.
+   - Each instruction form must match the operand matrix in the spec.
+   - Branch targets must resolve to labels, not EQU-only constants.
+   - Register/memory widths, immediate ranges, and displacement ranges are checked.
+   - Identifiers are ASCII only; the first byte is a letter or underscore, and later bytes may also be digits.
+   - Mnemonics, the `db`, `dw`, `dd`, `dq` and `equ` directives, and register names are reserved; symbol declarations share one unique namespace.
+   - Decimal and hexadecimal literals must fit unsigned 64-bit range. Addition, subtraction and unary negation wrap modulo 2^64. Unary signs may be repeated and are evaluated from right to left.
+   - Shift counts are 0..63; left shifts that discard set bits are rejected.
+   - A final unresolved symbol is E_UNDEFINED_SYMBOL; invalid names, duplicates and resource limits have dedicated diagnostic codes.
+   - Beta7 ALU/TEST r16/r32 forms are register-register or register-immediate only; width-mismatched register pairs are rejected.
+   - Shift/rotate destinations remain r64/r8; counts are imm8 or exactly CL.
+   - One physical statement per line; labels occupy their own line.
+   - The parser also accepts whitespace as an operand separator in two-operand
+     instructions; agents should emit the canonical comma form shown above. *)
+
+(* Beta7 extends the register-name inventory and the semantically accepted ALU/TEST width forms; all width-specific operand constraints are stated in the language specification. *)
+
+(* Beta8 changes ISA encoding metadata and the feature-report contract only; source grammar is unchanged. *)
+
+(* Beta12 (syntax unchanged from Beta9) condition-code branches use x86-64 Jcc short/near encodings.
+   JZ is an alias for JE; JNZ is an alias for JNE. All branch targets must
+   be labels. The assembler selects rel8 when the final fixed-point layout
+   permits it; otherwise it emits rel32. CALL always remains rel32. *)
+
+
+(* RUASM 1.8.0 adds SETcc as a one-operand instruction. Its destination is
+   restricted semantically to one of the 16 supported low-byte GPR aliases
+   or one memory byte. SETZ aliases SETE; SETNZ aliases SETNE. SETcc reads
+   the architectural status flags and does not modify them. *)
+
+(* RUASM 1.9.0 adds CMOVcc two-operand forms. RUASM 1.10.0 fixes exact token matching and reserves every SETcc/CMOVcc spelling in symbol declarations. The destination is r16/r32/r64;
+   the source is a same-width GPR or memory with width inferred from the
+   destination. Immediate, byte-register and memory-destination forms reject.
+   CMOVZ aliases CMOVE; CMOVNZ aliases CMOVNE. *)
+
+
+(* RUASM 1.10.0: source grammar is unchanged. BSWAP has one r32/r64 operand.
+   MOVZX/MOVSX have an r16/r32/r64 destination and an r8 or memory source;
+   memory source width is implicitly one byte. These are semantic operand
+   constraints, not new tokens or size qualifiers. Exact encodings and rejects
+   are specified in RUASM-LANGUAGE-SPEC-0.31.md and SEMANTICS-0.26.md. *)
+
+(* RUASM 1.11.0 adds BT/BTS/BTR/BTC as two-operand instructions:
+   register/register, register/imm8 and memory/register. Byte-width,
+   memory-immediate and LOCK-prefixed forms are rejected. *)
+
+
+(* RUASM 1.12.1 stack contract: PUSH/POP are not generic unary operations.
+   The accepted register classes are exactly register16 and register64. PUSH
+   additionally accepts an immediate representable as signed imm8 or signed
+   imm32; the encoded immediate is sign-extended by the x86-64 architecture.
+   PUSH/POP r32 are invalid in 64-bit mode and must not be inferred from the
+   general operand nonterminal. Exact 16-bit base/extended-register encodings
+   are pinned by tests/isa-stack-r16.asm in test.sh and windows/test.ps1. *)
+
+(* RUASM 1.12.1 RET imm16: RET leaves the zero-operand production and gains an
+   optional 16-bit immediate. `ret` emits C3; `ret imm16` emits C2 followed by
+   the immediate in little-endian order. The immediate is unsigned 0..65535;
+   -1 and 65536 are rejected with E_RANGE. RET rax, RET label and RET with more
+   than one operand are rejected with E_SYNTAX. Exact bytes are pinned by
+   tests/ret-imm16.asm in test.sh and windows/test.ps1. *)
+
+(* RUASM 1.12.4 absolute memory: the memory production also accepts a bare
+   expression as an absolute signed-32-bit displacement, for example [0xB8000]
+   or [target]. The displacement is sign-extended to 64 bits and encoded with
+   ModR/M mod=00 r/m=100, SIB scale=00 index=100 base=101, then disp32.
+   Combining the displacement with an index or scale is not part of this
+   grammar. Values outside -2147483648..2147483647 are rejected with E_RANGE.
+   Exact bytes are pinned by tests/absolute-memory-v1.asm in test.sh and
+   windows/test.ps1. *)

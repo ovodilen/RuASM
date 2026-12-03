@@ -1,20 +1,20 @@
-# RUASM Language Specification 0.30
+# RUASM Language Specification 0.35
 
-**Compiler baseline:** RUASM 1.11.5  
-**Specification version:** 0.30  
+**Compiler baseline:** RUASM 1.12.5  
+**Specification version:** 0.35  
 **Target mode:** x86-64, flat binary  
 **Status:** normative description of the implemented source subset; not a complete x86-64 assembler specification.
 
-**Canonical grammar:** `spec/grammar-0.21.ebnf` remains the canonical EBNF for this release. No lexical or addressing grammar change is required for the new mnemonic family; accepted forms are specified in this document and in the executable schema v30.
+**Canonical grammar:** `spec/grammar-0.25.ebnf` is the canonical EBNF for this release. It adds the absolute `[disp32]` memory production; the remaining accepted forms are specified in this document and in the executable feature schema v34.
 
 This document is intentionally narrower than the long-term RUASM design. A construct is *implemented* only when the current compiler accepts it, emits defined output, and has a regression test. Proposed procedures, macros, modules, sections, ABI declarations, object files and linker directives are not part of this language version.
 
-The compiler's executable capability report is `ruasm --features=json`. Its top-level `schema_version` is currently `30`. This specification explains the source language; the running compiler remains the final authority for accepted operand forms.
+The compiler's executable capability report is `ruasm --features=json`. Its top-level `schema_version` is currently `33`. This specification explains the source language; the running compiler remains the final authority for accepted operand forms.
 
 
 ## Bit-test and bit-modification instructions (BT/BTS/BTR/BTC)
 
-RUASM 1.11.5 retains the following forms for each mnemonic `bt`, `bts`, `btr` and `btc`:
+The current compiler retains the following forms for each mnemonic `bt`, `bts`, `btr` and `btc`:
 
 - `r16/r32/r64, r16/r32/r64` with matching operand widths;
 - `r16/r32/r64, imm8`;
@@ -26,7 +26,7 @@ Immediate values must be in `0..255`; out-of-range values produce `E_RANGE`. Wid
 
 Memory bit-string forms use the x86 architectural bit-string addressing semantics: the processor uses the register bit index to select a bit within the operand-sized element and adjusts the effective memory address for indexes outside that element. RUASM emits the requested base/index/displacement address and the register bit index without rewriting it. This is distinct from register-destination forms, for which the bit index is reduced to the destination width by the processor.
 
-The feature API publishes this scope as `instructions.bit_operations` in schema v30. The object is intentionally explicit about unsupported `LOCK` and memory-immediate forms.
+The feature API publishes this scope as `instructions.bit_operations` in schema v34. The object is intentionally explicit about unsupported `LOCK` and memory-immediate forms.
 
 ## 1. Compilation model
 
@@ -44,7 +44,7 @@ The same physical parser/encoder implementation is stored in `core/ruasm-core.as
 | Maximum source line | 4095 bytes |
 | Maximum lexical token | 65 bytes (including a label colon) |
 | Maximum symbol name | 63 bytes |
-| Maximum symbols | 1024 |
+| Maximum symbols | 2048 |
 | Maximum output | 4194304 bytes |
 | Maximum layout stabilization | 2048 iterations |
 | Case sensitivity | Yes |
@@ -162,11 +162,11 @@ RUASM Beta7 recognizes four general-purpose register width classes. The numbers 
 | 14 | `r14` | `r14d` | `r14w` | `r14b` |
 | 15 | `r15` | `r15d` | `r15w` | `r15b` |
 
-The live feature manifest uses `registers.r8` to mean the 16 low-byte names `al`, `cl`, `dl`, `bl`, `spl`, `bpl`, `sil`, `dil`, `r8b`–`r15b`; the architectural register named `r8` belongs to the `r64` class. High-byte registers `ah`, `bh`, `ch`, `dh` are not implemented. `spl`, `bpl`, `sil` and `dil` require a REX prefix; `r8b`–`r15b` use REX.B as applicable. The feature manifest exposes `register_model.low_byte_alias_policy`; it explicitly marks the forced-REX aliases, the REX.B extension range and high-byte register exclusion.
+The live feature manifest uses `registers.r8` to mean the 16 low-byte names `al`, `cl`, `dl`, `bl`, `spl`, `bpl`, `sil`, `dil`, `r8b`–`r15b`; the architectural register named `r8` belongs to the `r64` class. High-byte registers `ah`, `bh`, `ch`, `dh` are not implemented and are not recognized register aliases. When used as undeclared operands they follow ordinary symbol resolution and produce `E_UNDEFINED_SYMBOL`; they must not be inferred as supported from x86 knowledge. `spl`, `bpl`, `sil` and `dil` require a REX prefix; `r8b`–`r15b` use REX.B as applicable. The feature manifest exposes `register_model.low_byte_alias_policy`; it explicitly marks the forced-REX aliases, the REX.B extension range and high-byte register exclusion.
 
-The compiler's internal register-name table ranges were introduced in schema v16 and are retained in the live schema v30: r64 codes `0..15`, r8 codes `16..31`, r32 codes `32..47`, and r16 codes `48..63`. Operand IR kinds 1, 2, 5 and 6 identify r64, r8, r32 and r16 register nodes respectively. These are compiler/agent interface details; source programs use the names in the table above.
+The compiler's internal register-name table ranges were introduced in schema v16 and are retained in the live schema v34: r64 codes `0..15`, r8 codes `16..31`, r32 codes `32..47`, and r16 codes `48..63`. Operand IR kinds 1, 2, 5 and 6 identify r64, r8, r32 and r16 register nodes respectively. These are compiler/agent interface details; source programs use the names in the table above.
 
-Memory operands continue to use a **64-bit effective address**: a 64-bit base register, an optional 64-bit index register, optional scale and optional signed 32-bit displacement. The data width comes from the register operand in supported `mov` and `lea` forms; a 16-bit or 32-bit data operand does not make the address a 16-bit or 32-bit address.
+Memory operands use a **64-bit effective address**. A base/index operand has a 64-bit base register, an optional 64-bit index register, optional scale and optional signed 32-bit displacement. The absolute operand `[disp32]` has no base or index register; its signed 32-bit value is sign-extended to the 64-bit effective address. The data width comes from the register operand in supported `mov` and `lea` forms; a 16-bit or 32-bit data operand does not make the address a 16-bit or 32-bit address.
 
 ```asm
 [rbx]
@@ -178,12 +178,16 @@ Memory operands continue to use a **64-bit effective address**: a 64-bit base re
 [rbx+rcx*4+16]
 [rdi+rsi*8-8]
 [r13+r9*8]
+[0xB8000]
+[0xB8000+16]
+[-1]
 mov eax,[r13+r9*8-16]
 mov [r12+r15*2],r14d
 lea r9w,[rbp]
+mov rax,[0xB8000]
 ```
 
-The effective address is `base + index * scale + displacement`; omitted index and displacement contribute zero, and an omitted scale is one. Scale is restricted to 1, 2, 4 or 8. The base and index must be 64-bit general-purpose registers. `rsp` is not permitted as an index register because the x86 SIB index encoding reserves that register value; `r12` is valid as an extended index. The displacement is signed 32-bit and is rejected rather than truncated when out of range. Segment overrides, address-size overrides, base-less indexed addressing and symbolic RIP-relative addressing are not implemented.
+The effective address is `base + index * scale + displacement` for base/index operands and simply the sign-extended `displacement` for an absolute operand. Omitted index and displacement contribute zero, and an omitted scale is one. Scale is restricted to 1, 2, 4 or 8. The base and index must be 64-bit general-purpose registers. `rsp` is not permitted as an index register because the x86 SIB index encoding reserves that register value; `r12` is valid as an extended index. The displacement is signed 32-bit and is rejected rather than truncated when out of range. Segment overrides, address-size overrides, base-less indexed addressing (an absolute displacement combined with an index or scale) and symbolic RIP-relative addressing are not implemented.
 
 ## 6. Implemented instruction forms
 
@@ -191,14 +195,15 @@ The following table is the currently supported instruction subset; it is not a s
 
 | Mnemonic | Implemented operand forms |
 |---|---|
-| `nop`, `ret`, `syscall` | no operands |
-| `mov` | `r64,r64`; `r8,r8`; `r64,imm`; `r8,imm8`; `r16,r16`; `r16,imm16`; `r32,r32`; `r32,imm32`; `r64/r32/r16,[base+index*(scale)+disp]`; `[base+index*(scale)+disp],r64/r32/r16`; the previously implemented `r8` immediate and memory forms |
+| `nop`, `syscall` | no operands |
+| `ret` | no operand (`C3`) or one `imm16` (`C2 iw`) |
+| `mov` | `r64,r64`; `r8,r8`; `r64,imm`; `r8,imm8`; `r16,r16`; `r16,imm16`; `r32,r32`; `r32,imm32`; `r64/r32/r16,[base+index*(scale)+disp]`; `[base+index*(scale)+disp],r64/r32/r16`; the same register/memory pairs with an absolute `[disp32]` address; the previously implemented `r8` immediate and memory forms |
 | `add`, `adc`, `sbb`, `sub`, `and`, `or`, `xor`, `cmp` | `r64,r64`; `r64,imm` (signed imm8/imm32); `r8,r8`; `r8,imm8`; `r32,r32`; `r32,imm32`; `r16,r16`; `r16,imm16` |
 | `test` | `r64,r64`; `r64,imm32`; `r8,r8`; `r8,imm8`; `r32,r32`; `r32,imm32`; `r16,r16`; `r16,imm16` |
-| `lea` | `r64`, `r32` or `r16` destination with `[base+disp]` or `[base+index*(scale)+disp]` |
+| `lea` | `r64`, `r32` or `r16` destination with `[base+disp]`, `[base+index*(scale)+disp]` or absolute `[disp32]` |
 | `xchg` | matching-width `r64,r64`; `r32,r32`; `r16,r16` |
-| `push` | `r64`; signed `imm8`; signed `imm32` |
-| `pop` | `r64` |
+| `push` | `r16`; `r64`; signed `imm8`; signed `imm32` |
+| `pop` | `r16`; `r64` |
 | `inc`, `dec`, `not`, `neg` | `r64` |
 | `mul`, `imul`, `div`, `idiv` | one operand: `r8` or `r64`; implicit accumulator/data registers |
 | `shl`, `shr`, `sar` | `r64,imm8`; `r64,cl`; `r8,imm8`; `r8,cl` |
@@ -210,7 +215,11 @@ The following table is the currently supported instruction subset; it is not a s
 
 `je` and `jz` are encoding aliases. `jne` and `jnz` are encoding aliases. Branch instructions take a label name, not a general expression. There are no explicit `short` or `near` qualifiers.
 
+Every implemented instruction family that accepts a base/index memory operand in the sections below also accepts the absolute `[disp32]` operand in the same operand position and width: MOV, the ALU/TEST memory forms, LEA, MOVZX/MOVSX, BT/BTS/BTR/BTC memory/register forms, SETcc and CMOVcc. The absolute form is a memory operand, not an immediate; Section 34 defines its syntax, range and encoding.
+
 In the indexed forms, `index` is optional, `(scale)` is optional and defaults to 1 when omitted, and `disp` is an optional signed 32-bit displacement. `base` and `index` are 64-bit registers; `rsp` is invalid as `index`. `r64`, `r32`, `r16` and `r8` names above refer exactly to the register sets in Section 5. MOV, LEA and XCHG reject mixed-width register operands. The newly added 16/32-bit register classes do not imply that every instruction family supports those widths. `imm`, `imm8`, `imm32` refer to an evaluated integer that fits the selected encoding; the compiler rejects unsupported ranges or operand combinations rather than silently truncating them in the implemented forms. For `mov r8,imm8`, the accepted value range is unsigned `0..255` or signed `-128..-1`; the latter is emitted as its low-byte two's-complement bit pattern. Values `-129` and `256` are rejected with `E_RANGE` rather than truncated.
+
+A `mov r64,imm` immediate is first checked against the signed 32-bit range `-2147483648..2147483647`. Values in that range emit the seven-byte sign-extended form (`REX.W`, `C7`, `register/memory` `C0+rd`, `imm32`). Values from `2147483648` through `0xFFFFFFFF` and any unsigned 64-bit value up to `0xFFFFFFFFFFFFFFFF` emit the ten-byte movabs form (`REX.W`, `B8+rd`, eight little-endian immediate bytes); values outside the unsigned 64-bit range are rejected with `E_RANGE`. The same range rules apply to negative values below `-2147483648`, which are representable as unsigned 64-bit and therefore encode as movabs, never wrapped. `r16` and `r32` destinations keep their existing ranges (`0..65535`/signed `imm16`; `0..4294967295` for `r32`). Exact bytes are pinned by `tests/64-bit-immediate-r64-v1.asm` and `tests/64-bit-immediate-r64-v1.expected.bin` (125 bytes from the GNU `as --64` oracle); overflow and destination-width violations are negative atomically.
 
 ## 7. Branch layout
 
@@ -224,13 +233,13 @@ Branch relaxation uses a monotonic fixed-point process. When an instruction widt
 
 For the same compiler binary, source bytes and command-line arguments, output bytes are deterministic. Layout decisions do not depend on wall-clock time. `--time` affects reporting, not instruction selection.
 
-Source errors use stable codes: `E_SYNTAX` (malformed or unsupported construct), `E_RANGE` (integer literal or shift range), `E_IDENTIFIER` (invalid/reserved symbol name), `E_DUPLICATE_SYMBOL`, `E_UNDEFINED_SYMBOL`, `E_SYMBOL_LIMIT` (more than 1024 symbols) and `E_OUTPUT_LIMIT` (more than 65536 output bytes). Input failures use `E_INPUT`; output I/O failures use `E_OUTPUT`. JSON diagnostics are written to `stderr`. For source diagnostics, line numbers are 1-based and columns are 1-based byte columns. A compiler-level input error without a source location uses `line: 0` and `column: null`; an unavailable location may also be `null`, and output I/O errors may omit location fields. The diagnostic contract does not yet return expected-token sets, operand candidates or byte-level fix suggestions.
+Source errors use stable codes: `E_SYNTAX` (malformed or unsupported construct), `E_RANGE` (integer literal or shift range), `E_IDENTIFIER` (invalid/reserved symbol name), `E_DUPLICATE_SYMBOL`, `E_UNDEFINED_SYMBOL`, `E_SYMBOL_LIMIT` (more than 2048 symbols) and `E_OUTPUT_LIMIT` (more than 4194304 output bytes). Input failures use `E_INPUT`; output I/O failures use `E_OUTPUT`. JSON diagnostics are written to `stderr`. For source diagnostics, line numbers are 1-based and columns are 1-based byte columns. A compiler-level input error without a source location uses `line: 0` and `column: null`; an unavailable location may also be `null`, and output I/O errors may omit location fields. The diagnostic contract does not yet return expected-token sets, operand candidates or byte-level fix suggestions.
 
 The compiler validates source before publishing the output. A failed compilation must not be treated as having produced a usable output; current tests verify that a previous output file remains unchanged after a source error.
 
 ## 9. Explicit non-goals inherited from language version 0.2
 
-The following are not implemented: sections; complete 8/16/32/64-bit coverage across all instruction families; memory-immediate ALU/TEST forms; stack, shift/rotate and multiply/divide forms; all x86-64 instructions; x87/MMX/SSE/AVX/AVX-512; string instructions; macros; conditional assembly; structures; namespaces/local labels; string and character data; alignment/reservation/origin directives; file inclusion; relocatable objects; relocations; linker; procedure declarations; ABI annotations; debug information; standard library or runtime.
+The following are not implemented: sections; complete 8/16/32/64-bit coverage across all instruction families; memory-immediate ALU/TEST forms; all x86-64 instructions; x87/MMX/SSE/AVX/AVX-512; REP-prefixed string sequences; macros; conditional assembly; structures; namespaces/local labels; string and character data; alignment/reservation/origin directives; file inclusion; relocatable objects; relocations; linker; procedure declarations; ABI annotations; debug information; standard library or runtime.
 
 The long-term project may add these features, but they must be specified and tested before being advertised through `--features=json`. For the exact partial width scope and excluded forms in the current `register_model.unimplemented_width_families` and `instructions` fields.
 
@@ -246,9 +255,9 @@ The compiler has one shared eight-byte dispatch/ISA record table in `core/ruasm-
 
 The record is consumed by mnemonic dispatch and by the feature serializer. ISA model v4 publishes the exact eight-byte layout and the two numeric ID dictionaries. The IDs classify the current accepted operand contract and encoding strategy; they do not imply that every operation is generated from metadata. Handler IDs remain active.
 
-`form_id=1` describes fixed-opcode instructions with zero operands. `form_id=2` describes a single `r64` register operand encoded as opcode base plus the register low three bits, with REX.B for extended registers. PUSH and POP use this form for register operands; PUSH immediate remains specialized. NOP encodes as `90`, RET as `C3`, and SYSCALL as `0F 05`; PUSH r64 uses base `50`, and POP r64 uses base `58`.
+`form_id=1` describes fixed-opcode instructions with zero operands. `form_id=2` describes a single `r16` or `r64` register operand encoded as opcode base plus the register low three bits; r16 adds operand-size prefix `66`, and extended registers use REX.B. PUSH and POP use this form for r16/r64 register operands; PUSH immediate remains specialized and accepts only signed imm8/imm32. NOP encodes as `90`, RET as `C3` for the no-operand form, and SYSCALL as `0F 05`; PUSH r64 uses base `50`, and POP r64 uses base `58`.
 
-RUASM 1.11.5 appends 30 zero-operand fixed-opcode records to the same registry: `clc` `F8`, `stc` `F9`, `cmc` `F5`, `cld` `FC`, `std` `FD`, `cli` `FA`, `sti` `FB`, `hlt` `F4`, `int3` `CC`, `int1` `F1`, `leave` `C9`, `retf` `CB`, `pushfq` `9C`, `popfq` `9D`, `sahf` `9E`, `lahf` `9F`, `cdqe` `48 98`, `cqo` `48 99`, `cpuid` `0F A2`, `rdtsc` `0F 31`, `rdmsr` `0F 32`, `wrmsr` `0F 30`, `rdpmc` `0F 33`, `ud2` `0F 0B`, `emms` `0F 77`, `sysenter` `0F 34`, `sysexit` `0F 35`, `clts` `0F 06`, `invd` `0F 08` and `wbinvd` `0F 09`. Each accepts no operands and rejects any operand, comma or memory form with `E_SYNTAX`. Each spelling is additionally reserved as a label identifier (`E_IDENTIFIER`), consistent with the label path's symbol-name validation. An `EQU` declaration of a fixed-opcode spelling is rejected because the token classifies as the fixed instruction; the appended declarative records are appended after the pre-existing declarative forms so established form indices remain stable, and the registry is addressed by an 8-bit index (256 slots). `tests/fixed-opcodes-v1.asm` and its expected binary pin the exact 44 bytes; `instructions.no_operand` publishes the complete 33-mnemonic inventory.
+RUASM 1.12.0 appends 30 zero-operand fixed-opcode records to the same registry: `clc` `F8`, `stc` `F9`, `cmc` `F5`, `cld` `FC`, `std` `FD`, `cli` `FA`, `sti` `FB`, `hlt` `F4`, `int3` `CC`, `int1` `F1`, `leave` `C9`, `retf` `CB`, `pushfq` `9C`, `popfq` `9D`, `sahf` `9E`, `lahf` `9F`, `cdqe` `48 98`, `cqo` `48 99`, `cpuid` `0F A2`, `rdtsc` `0F 31`, `rdmsr` `0F 32`, `wrmsr` `0F 30`, `rdpmc` `0F 33`, `ud2` `0F 0B`, `emms` `0F 77`, `sysenter` `0F 34`, `sysexit` `0F 35`, `clts` `0F 06`, `invd` `0F 08` and `wbinvd` `0F 09`. Each accepts no operands and rejects any operand, comma or memory form with `E_SYNTAX`. Each spelling is additionally reserved as a label identifier (`E_IDENTIFIER`), consistent with the label path's symbol-name validation. An `EQU` declaration of a fixed-opcode spelling is rejected because the token classifies as the fixed instruction; the appended declarative records are appended after the pre-existing declarative forms so established form indices remain stable, and the registry is addressed by an 8-bit index (256 slots). `tests/fixed-opcodes-v1.asm` and its expected binary pin all 58 no-explicit-operand instructions to 85 exact bytes. This fixture includes the 30 additional fixed-opcode ISA records, the original NOP/RET/SYSCALL forms, and the implicit-operand/string/conversion forms.
 
 `form_id=5` describes label-target branches. JMP uses descriptor `e9eb` and consumes both near and short opcodes from the table; conditional branches retain their near/short descriptor pairs and automatic relaxation. CALL uses `form_id=7`, descriptor `e8`, and remains rel32-only. `form_id=6` describes the existing Group-3 opcode-extension records for MUL/IMUL/DIV/IDIV. `form_id=0` remains the explicit transitional boundary for specialized handlers; data directives also use form zero and are identified by their data handler and element-width descriptor. No instruction should be treated as fully declarative merely because its mnemonic appears in `mnemonics`.
 
@@ -268,7 +277,7 @@ The live feature manifest lists all 12 shift forms under `instructions.shift` an
 
 `MOVZX` and `MOVSX` accept exactly two operands. The destination is an `r16`, `r32` or `r64` register; the source is either one of the 16 implemented low-byte registers or a memory operand whose source width is implicitly one byte. `MOVZX` zero-extends that byte to the destination width; `MOVSX` sign-extends it. The source width is not inferred from a larger register: only `r8` or byte memory is accepted. Immediate sources, `r64`/`r32`/`r16` register sources, 8-bit destinations, memory destinations, high-byte registers `ah/ch/dh/bh` and additional operands are invalid. A memory source uses the ordinary address grammar (`[base+index*scale+disp]`) and the shared SIB/displacement encoder; no explicit `byte` size keyword is part of RUASM syntax.
 
-The live schema v30 feature arrays `instructions.byte_order` and `instructions.extend`, plus the `instructions.extend_source` object, publish the exact widths, source forms, implicit byte width and opcode pairs. `register_model.implemented_instruction_widths` also lists the newly supported width classes. Presence in `mnemonics` alone never authorizes an unlisted form.
+The live schema v34 feature arrays `instructions.byte_order` and `instructions.extend`, plus the `instructions.extend_source` object, publish the exact widths, source forms, implicit byte width and opcode pairs. `register_model.implemented_instruction_widths` also lists the newly supported width classes. Presence in `mnemonics` alone never authorizes an unlisted form.
 
 
 ### Encoding contract for byte-order and byte-extension forms
@@ -288,21 +297,28 @@ For register sources, `r/m8` is one of the 16 entries in `registers.r8`. `spl`, 
 
 ## 14. Group-3 multiply and divide instructions
 
-The following single-register forms are implemented. `r8` means exactly the 16 names in `registers.r8`; `r64` means one of the implemented 64-bit general-purpose registers `rax` through `r15`.
+The following single-register forms are implemented. The operand must be exactly one general-purpose register of the declared width. The accepted register names are the complete 16-entry register classes `r8`, `r16`, `r32` and `r64` published in `registers`.
 
-| Mnemonic | Operand | Encoding | Group-3 extension |
+| Mnemonic | Operand width | Encoding | Group-3 extension |
 |---|---|---|---:|
 | `MUL` | `r8` | `F6 /4` | 4 |
+| `MUL` | `r16` | `66 F7 /4` | 4 |
+| `MUL` | `r32` | `F7 /4` | 4 |
 | `MUL` | `r64` | `REX.W F7 /4` | 4 |
 | `IMUL` | `r8` | `F6 /5` | 5 |
+| `IMUL` | `r16` | `66 F7 /5` | 5 |
+| `IMUL` | `r32` | `F7 /5` | 5 |
 | `IMUL` | `r64` | `REX.W F7 /5` | 5 |
 | `DIV` | `r8` | `F6 /6` | 6 |
+| `DIV` | `r16` | `66 F7 /6` | 6 |
+| `DIV` | `r32` | `F7 /6` | 6 |
 | `DIV` | `r64` | `REX.W F7 /6` | 6 |
 | `IDIV` | `r8` | `F6 /7` | 7 |
+| `IDIV` | `r16` | `66 F7 /7` | 7 |
+| `IDIV` | `r32` | `F7 /7` | 7 |
 | `IDIV` | `r64` | `REX.W F7 /7` | 7 |
 
-Each instruction takes exactly one register operand. REX.B is emitted for `r8`–`r15` when used as a 64-bit operand. Memory operands, immediate operands, and 16/32-bit operands are not implemented. The exact eight forms were introduced in `--features=json` schema v16 and remain listed under `instructions.multiply_divide` in the live schema v30.
-
+For `r16`, the operand-size override prefix `66` precedes any required REX prefix. `r32` uses the default 32-bit operand size; `r64` uses REX.W. Register indices 8–15 set REX.B at every supported width. Low-byte registers `spl`, `bpl`, `sil` and `dil` force a bare REX prefix; high-byte aliases `ah`, `bh`, `ch` and `dh` remain unsupported. Memory operands, immediate operands and two-/three-operand IMUL forms are not implemented. The complete 16-form inventory is published by `instructions.multiply_divide` in feature schema v34.
 `MUL` and one-operand `IMUL` use the implicit accumulator and produce a double-width result. `DIV` and `IDIV` use the architectural implicit double-width dividend and write quotient/remainder to the architecture-defined registers. Runtime divide-by-zero and quotient-overflow conditions remain processor exceptions; the assembler does not perform static divisor analysis.
 
 
@@ -314,7 +330,7 @@ The graph resolver uses Kahn topological sorting. An `equ` declaration is ready 
 
 If the topological sort cannot place every `equ` declaration, the remaining graph contains a directed cycle. The compiler follows unresolved dependency edges to identify an actual cycle member and reports `E_EQU_CYCLE` at that declaration's source line. A declaration that merely depends on a cycle is not reported as the cycle member. An unknown symbol that is not an `equ` or label remains `E_UNDEFINED_SYMBOL`.
 
-After graph-based `equ` resolution, the normal fixed-point layout remains authoritative for label addresses, expressions that depend on label offsets, instruction widths, and branch relaxation. The graph does not replace layout iteration and does not make the current flat-binary compiler a linker. The symbol limit remains 1024. The graph metadata and tie-break were introduced in `--features=json` schema v16 and remain part of the live schema v30 contract.
+After graph-based `equ` resolution, the normal fixed-point layout remains authoritative for label addresses, expressions that depend on label offsets, instruction widths, and branch relaxation. The graph does not replace layout iteration and does not make the current flat-binary compiler a linker. The symbol limit is 2048. The graph metadata and tie-break were introduced in `--features=json` schema v16 and remain part of the live schema v34 contract.
 
 `--time` reports layout passes. The graph's topological order is deterministic, but the reported layout-pass count remains a separate implementation metric; it is not the definition of expression semantics.
 
@@ -342,7 +358,7 @@ AST v1 is used for instruction immediate expressions, memory displacement expres
 
 The first Beta5 AST does not include an individual source span in every expression node. Source mapping remains at statement and operand level; node-precise diagnostic spans are a future IR refinement, not a current guarantee.
 
-`EQU`, `DB`, `DW`, `DD` and `DQ` now use the same Expression AST v1 builder/evaluator as instruction immediates and memory displacements. Their syntax and evaluation rules are unchanged. The AST implementation is an internal execution representation and does not change the language grammar, arithmetic semantics, output bytes or diagnostic codes. The live `--features=json` schema v30 is authoritative for the exact capacities and field names; the initial AST metadata was introduced in schema v16. See `docs/BETA5-EXPRESSION-AST-V1.md`, `docs/BETA11-UNIFIED-EXPRESSION-AST-V1.md` and `agent/AGENT-CONTRACT-0.29.md`.
+`EQU`, `DB`, `DW`, `DD` and `DQ` now use the same Expression AST v1 builder/evaluator as instruction immediates and memory displacements. Their syntax and evaluation rules are unchanged. The AST implementation is an internal execution representation and does not change the language grammar, arithmetic semantics, output bytes or diagnostic codes. The live `--features=json` schema v34 is authoritative for the exact capacities and field names; the initial AST metadata was introduced in schema v16. See `docs/BETA5-EXPRESSION-AST-V1.md`, `docs/BETA11-UNIFIED-EXPRESSION-AST-V1.md` and `agent/AGENT-CONTRACT-0.29.md`.
 
 
 ## 17. ALU and TEST GPR Widths (Beta7; memory forms added in revision 0.21)
@@ -362,12 +378,12 @@ The matching register-immediate forms accept an integer expression whose value f
 
 For 16-bit operands the encoder emits operand-size prefix `66`. For 32-bit operands in 64-bit mode it omits `66` and `REX.W`. Extended register indices use REX.R/REX.B. Effective-address registers remain r64 and are outside this Beta7 ALU/TEST form set.
 
-The live feature manifest schema v30 retains the existing `instructions.alu` and `instructions.test` arrays for register/register and register/immediate forms. The additional memory operand cross-products are defined by `instructions.alu_memory` and `instructions.test_memory`. Agents must use both the arrays and matrix objects as the accepted-form list; the presence of a mnemonic in `mnemonics` is not evidence that any unlisted operand form is supported.
+The live feature manifest schema v34 retains the existing `instructions.alu` and `instructions.test` arrays for register/register and register/immediate forms. The additional memory operand cross-products are defined by `instructions.alu_memory` and `instructions.test_memory`. Agents must use both the arrays and matrix objects as the accepted-form list; the presence of a mnemonic in `mnemonics` is not evidence that any unlisted operand form is supported.
 
 
 ## 18. ISA encoding metadata (Beta8, retained)
 
-The shared ISA metadata for ALU and TEST now describes register-register, immediate, and the selected register-memory operand forms. `--features=json` schema v30 exposes the eight-byte table descriptors under `isa_model.declarative_forms`. The ALU descriptor contains the opcode base and ModR/M group extension used by register and memory forms; the TEST descriptor contains its register/memory opcode and immediate opcode. These are descriptive metadata pairs, not contiguous emitted bytes. See `docs/BETA8-DECLARATIVE-ALU-METADATA-V1.md` for the exact layout. Operand acceptance and the remaining encoding stages are still implemented by the common handlers.
+The shared ISA metadata for ALU and TEST now describes register-register, immediate, and the selected register-memory operand forms. `--features=json` schema v34 exposes the eight-byte table descriptors under `isa_model.declarative_forms`. The ALU descriptor contains the opcode base and ModR/M group extension used by register and memory forms; the TEST descriptor contains its register/memory opcode and immediate opcode. These are descriptive metadata pairs, not contiguous emitted bytes. See `docs/BETA8-DECLARATIVE-ALU-METADATA-V1.md` for the exact layout. Operand acceptance and the remaining encoding stages are still implemented by the common handlers.
 
 
 ## 19. Conditional branches (Beta9)
@@ -390,9 +406,9 @@ All Jcc operands must resolve to labels. The layout engine selects signed rel8 w
 
 ## 20. Beta10: Group-3 opcode metadata (retained)
 
-Beta10 did not change source syntax or accepted operands. It changed the eight-byte ISA record classification for `MUL`, `IMUL`, `DIV` and `IDIV` from a non-published legacy form to declarative form id 6. The descriptor length is two bytes and the descriptor pair is respectively `f604`, `f605`, `f606` and `f607`. The live `--features=json` schema v30 publishes these entries with `operand_form: "gpr_single"` and `descriptor_kind: "group3_opcode_extension"`.
+Beta10 did not change source syntax or accepted operands. It changed the eight-byte ISA record classification for `MUL`, `IMUL`, `DIV` and `IDIV` from a non-published legacy form to declarative form id 6. The descriptor length is two bytes and the descriptor pair is respectively `f604`, `f605`, `f606` and `f607`. The live `--features=json` schema v34 publishes these entries with `operand_form: "gpr_single"` and `descriptor_kind: "group3_opcode_extension"`.
 
-The descriptor explains the existing handler's table inputs: F6 is the byte-operation opcode base and `/4` through `/7` are the Group-3 ModR/M operation extensions. For supported r64 operands the handler derives F7 and emits REX.W; for supported low r8 operands it emits F6 without REX. This does not add memory operands, immediate operands, 16/32-bit forms, or IMUL's two-/three-operand forms. The specialized handler still validates and encodes the complete accepted form. Beta12 retains the same descriptors unchanged.
+The descriptor explains the existing handler's table inputs: F6 is the byte-operation opcode base and `/4` through `/7` are the Group-3 ModR/M operation extensions. For r8 operands it emits F6; for r16/r32/r64 operands it emits F7 with the corresponding operand-size and REX prefixes. This does not add memory operands, immediate operands, or IMUL's two-/three-operand forms. The specialized handler still validates and encodes the complete accepted form. Beta12 retains the same descriptors unchanged.
 
 
 ## 21. Unified expression evaluation (Beta11)
@@ -401,7 +417,7 @@ All seven expression-bearing contexts use the same Expression AST v1 representat
 
 For `EQU` and typed data directives, the compiler caches each parsed expression tree by its absolute byte offset in the original source buffer. The cache stores AST range metadata, not numeric results. Symbol references are resolved again whenever the expression is evaluated, including later symbol-resolution and layout passes. Therefore a forward label used through `EQU` must reflect the final converged layout rather than the first address seen.
 
-The live `intermediate_representation.expression_ast.scope` array and `generic_expression_cache` object in feature schema v30 define the machine-readable coverage and cache layout. `legacy_expression_paths` is empty. The cache does not add syntax, change the operator precedence rules, or provide per-node source spans.
+The live `intermediate_representation.expression_ast.scope` array and `generic_expression_cache` object in feature schema v34 define the machine-readable coverage and cache layout. `legacy_expression_paths` is empty. The cache does not add syntax, change the operator precedence rules, or provide per-node source spans.
 Parentheses may nest. The AST builder keeps a separate operand-stack base for each recursive expression frame, so an inner expression cannot consume a pending operand from the surrounding expression. `tests/unified-expression-nested-v1.asm` is the exact-byte regression for the form `0x1000+(win_entry-section_start)` and deeper grouped operations.
 
 
@@ -412,7 +428,7 @@ Parenthesized expressions are parsed recursively. Each nested expression owns an
 
 ## 23. Declarative ISA Engine v1 (Beta12)
 
-Beta12 revises the shared ISA record to eight bytes without changing existing accepted syntax or machine-code output. The record keeps the mnemonic-name offset, handler ID, operand-form ID, descriptor length and two descriptor bytes; RUASM 1.11.5 widens the name offset to 16 bits (low byte at byte 0, high byte at byte 6) and derives the operand-contract and encoding-strategy IDs from the form byte through two eight-byte tables. `isa_model.schema_version` is 4, and `record_bytes` is 8. The live feature schema v30 publishes the identifier dictionaries and the per-form IDs.
+Beta12 revises the shared ISA record to eight bytes without changing existing accepted syntax or machine-code output. The record keeps the mnemonic-name offset, handler ID, operand-form ID, descriptor length and two descriptor bytes; RUASM 1.12.0 widens the name offset to 16 bits (low byte at byte 0, high byte at byte 6) and derives the operand-contract and encoding-strategy IDs from the form byte through two eight-byte tables. `isa_model.schema_version` is 4, and `record_bytes` is 8. The live feature schema v34 publishes the identifier dictionaries and the per-form IDs.
 
 JMP now has declarative form 5 with descriptor bytes `e9eb`: E9 is the near opcode and EB is the short opcode. Its handler reads both bytes from the shared registry while retaining the existing monotonic rel8/rel32 relaxation algorithm. CALL has declarative form 7 and descriptor `e8`; it reads its opcode from the table but remains rel32-only. The Jcc forms retain their established near/short opcode pairs and branch relaxation.
 
@@ -421,7 +437,7 @@ The registry now declares operand contracts and encoding strategies by numeric I
 
 ## 24. Beta12: Declarative ISA Engine v1
 
-Beta12 publishes ISA model v4 in feature schema v30. Each shared registry record is eight bytes: the six established fields followed by the operand-contract and encoding-strategy identifiers. The current dictionaries and per-form values are authoritative in `--features=json` and schema `agent/schemas/ruasm-features-v30.schema.json`. The declarative migration is partial: the handler ID and specialized validation/encoding paths remain part of the implementation.
+Beta12 publishes ISA model v4 in feature schema v34. Each shared registry record is eight bytes: the six established fields followed by the operand-contract and encoding-strategy identifiers. The current dictionaries and per-form values are authoritative in `--features=json` and schema `agent/schemas/ruasm-features-v34.schema.json`. The declarative migration is partial: the handler ID and specialized validation/encoding paths remain part of the implementation.
 
 
 ## 25. ALU/TEST: register and memory operands
@@ -432,7 +448,7 @@ Beta12 publishes ISA model v4 in feature schema v30. Each shared registry record
 
 Недопустимы memory-to-memory, immediate-to-memory, memory-to-immediate и смешанные ширины. Для ALU кодировщик выбирает opcode направления `r/m,reg` или `reg,r/m`; для TEST используются `84 /r` в r8 и `85 /r` в r16/r32/r64. TEST не изменяет операнды и устанавливает флаги по результату AND.
 
-В feature schema v30 прежние массивы `instructions.alu` и `instructions.test` сохраняют 64 и 8 конкретных register/register и register/immediate форм. Новые матрицы `instructions.alu_memory` и `instructions.test_memory` задают соответственно 64 и 8 форм через декартово произведение мнемоник, ширин и порядка операндов. `memory.operand_width_policy` равен `inferred-from-register`.
+В feature schema v34 прежние массивы `instructions.alu` и `instructions.test` сохраняют 64 и 8 конкретных register/register и register/immediate форм. Новые матрицы `instructions.alu_memory` и `instructions.test_memory` задают соответственно 64 и 8 форм через декартово произведение мнемоник, ширин и порядка операндов. `memory.operand_width_policy` равен `inferred-from-register`.
 
 
 ## 26. Выбор длины смещения памяти
@@ -452,7 +468,7 @@ At execution time, SETcc reads the status flags and writes the integer value 1 o
 
 The live feature manifest publishes this contract as `instructions.setcc`, including the canonical 16-element condition order, the two aliases, `operand_form = r8_or_memory`, byte width 1 and opcode description. The mnemonic inventory includes the 16 canonical condition spellings and the two aliases. `tests/setcc-v1.asm` and its exact-byte oracle cover each condition, the 16 low-byte register encodings, alias spellings, memory, REX and indexed SIB addressing.
 
-## 28. Compact ALU feature matrix (schema v27; retained in v30)
+## 28. Compact ALU feature matrix (schema v27; retained in v34)
 
 The v26 feature contract represents the register/register and register/immediate forms of `ADD`, `ADC`, `SBB`, `SUB`, `AND`, `OR`, `XOR` and `CMP` as a compact matrix under `instructions.alu`: 8 mnemonics × 4 widths × 2 operand forms. The compiler's accepted forms are unchanged. This replaces a repetitive 64-string list with three finite dimensions; agents must take the Cartesian product and must not infer any additional forms from x86 familiarity. Memory forms remain separately described by `instructions.alu_memory` and `instructions.test_memory`.
 
@@ -462,6 +478,68 @@ The v26 feature contract represents the register/register and register/immediate
 RUASM 1.10.0 accepts all 16 CMOVcc condition suffixes and aliases `cmovz`/`cmovnz`. The destination is a 16-, 32- or 64-bit GPR. The source is either a GPR of exactly the same width or a memory operand whose width is inferred from the destination. Immediate, byte-register, memory-destination and mismatched-width forms are invalid. Encoding uses `0F 40+cc /r`; `66` is used for 16-bit operands and REX.W for 64-bit operands. CMOVcc preserves flags.
 
 
-## 29. Implementation note - Statement IR v4 (RUASM 1.11.5)
+## 29. Implementation note - Statement IR v4 (RUASM 1.12.0)
 
 The internal statement cache uses packed 64-bit records: source offset in bits 0..19, statement kind in bits 20..27 and ISA table index in bits 28..35. This internal representation does not change accepted source syntax or emitted machine-code bytes. The source limit is 1048575 bytes, so the source offset fits 20 bits; the 8-bit index addresses the full 256-slot declarative registry. Operand-form and encoding metadata remain in the shared eight-byte ISA record and are not duplicated in each statement record.
+
+
+## 30. RUASM 1.12.3 — exact stack-register operand contract
+
+This section supersedes the RUASM 1.12.0 stack-register width description above. The live manifest is schema v34; the stack contract itself did not change with the schema bump.
+
+| Instruction form | Accepted operands | Notes |
+|---|---|---|
+| `PUSH r16` | `ax`, `cx`, `dx`, `bx`, `sp`, `bp`, `si`, `di`, `r8w`–`r15w` | Emits operand-size prefix `66`, opcode `50+rd`, and `REX.B` for r8w–r15w. |
+| `PUSH r64` | `rax`–`rdi`, `r8`–`r15` | Emits opcode `50+rd`; extended registers use `REX.B`. |
+| `PUSH imm8` | Signed range -128..127 | Emits `6A ib`; the processor sign-extends the immediate for 64-bit stack operation. |
+| `PUSH imm32` | Signed range -2147483648..2147483647, when not representable by the selected imm8 form | Emits `68 id`; the processor sign-extends the immediate in 64-bit mode. |
+| `POP r16` | The 16 registers listed for `PUSH r16` | Emits `66`, opcode `58+rd`, and `REX.B` for extended registers. |
+| `POP r64` | The 16 registers listed for `PUSH r64` | Emits opcode `58+rd`; extended registers use `REX.B`. |
+
+`PUSH r32` and `POP r32` are not valid operand-size forms in 64-bit mode and return `E_SYNTAX`. Memory operands, immediate operands to `POP`, and any additional operands are also rejected. The compiler does not silently widen a 32-bit register to 64 bits. `PUSH r16`/`POP r16` use a 16-bit stack transfer and update RSP by two bytes; the default r64 forms transfer eight bytes. The exact byte fixture contains all 16 r16 registers in both directions (80 bytes): `tests/isa-stack-r16.asm`; Linux and Windows test runners compare the complete output byte-for-byte.
+
+The current canonical grammar is `spec/grammar-0.25.ebnf`. `PUSH` and `POP` are separate grammar productions rather than members of the generic unary-instruction family. This prevents a grammar consumer from assuming arbitrary `operand` forms are accepted.
+
+## 31. Implicit-operand zero-operand instructions
+
+`instructions.no_operand` contains 58 tokens. “Zero operand” means the source line has no explicit operands; it does not mean the instruction has no architectural inputs or outputs. The exact architectural effects are specified in `spec/SEMANTICS-0.31.md`. The string mnemonics use implicit RSI/RDI/AL/AX/EAX/RAX state as appropriate and process exactly one element per instruction. No `REP`, `REPE` or `REPNE` prefix form is implemented.
+
+
+## 32. RUASM 1.12.3 — RET imm16
+
+`RET` is no longer a pure zero-operand instruction. It has exactly two accepted source forms:
+
+| Instruction form | Accepted operands | Encoding |
+|---|---|---|
+| `RET` | none | `C3` |
+| `RET imm16` | one immediate expression that evaluates to `0..65535` | `C2` followed by the immediate in little-endian order (`C2 iw`) |
+
+The immediate is unsigned and is emitted without sign extension or truncation. `ret -1` and `ret 65536` are rejected with `E_RANGE`. `ret rax`, a label operand (`ret label` or `ret label+1`), and a second operand are rejected with `E_SYNTAX`. An undefined symbol in the immediate expression is rejected with `E_UNDEFINED_SYMBOL`, like any other unresolved expression. An `equ` constant is an ordinary immediate expression and is accepted when its value is in range.
+
+The live manifest publishes the accepted form as the `instructions.branches` entry `RET imm16` and as the `instructions.ret_immediate` object with `operand_form` `imm16`, `range` `[0, 65535]`, `encoding_hex` `c2 iw`, `byte_order` `little-endian` and `signed` `false`. The exact bytes are pinned by `tests/ret-imm16.asm` and `tests/ret-imm16.expected.bin`, compared byte-for-byte by `test.sh` and `windows/test.ps1`. The remaining negative forms are covered by the WP-3 negative-contract run in both harnesses.
+
+
+## 33. RUASM 1.12.3 — Group-3 register widths
+
+RUASM 1.12.3 extends the one-operand MUL/IMUL/DIV/IDIV handler to r16 and r32 in addition to the pre-existing r8 and r64 forms. The compiler's Group-3 `/digit` descriptor and the implicit accumulator/data-register semantics are unchanged. Exact-byte fixture `tests/group3-widths-v1.asm` pins all four widths, REX.B cases and the low-byte forced-REX cases. Invalid operand classes remain rejected without replacing output.
+
+
+## 34. RUASM 1.12.5 — absolute memory addressing (`[disp32]`)
+
+RUASM 1.12.5 adds one memory-operand form: an absolute address written as a bracketed expression with no base register, for example `[0xB8000]`, `[0xB8000+16]`, `[target]` or `[-1]`. It is accepted wherever the same instruction family already accepts a base/index memory operand in the same operand position and width. It is not a new immediate form and does not relax any width or operand-order rule.
+
+| Property | Contract |
+|---|---|
+| Syntax | `[expression]`, where the expression contains no base register |
+| Accepted families | MOV, ADD/ADC/SBB/SUB/AND/OR/XOR/CMP, TEST, LEA, MOVZX/MOVSX, BT/BTS/BTR/BTC (memory/register), SETcc, CMOVcc — in their existing memory operand positions and widths |
+| Address value | Signed 32-bit displacement, sign-extended by the processor to the 64-bit effective address |
+| Accepted displacement range | `-2147483648..2147483647` |
+| Encoding | ModR/M `mod=00`, `r/m=100`; SIB `scale=00`, `index=100` (none), `base=101`; then four displacement bytes, least-significant first |
+| Prefixes | `66` for r16 before any REX byte; REX.W for r64; REX.R when the register operand is r8–r15/r8b–r15b; a bare REX for `spl`/`bpl`/`sil`/`dil`; two-byte `0F` opcodes retain their prefix |
+| Relaxation | None: the displacement always occupies four bytes, including for `[0]` and small values |
+
+The displacement expression uses the ordinary expression grammar and may reference labels and `EQU` constants. Forward labels are resolved during layout exactly like other displacement expressions. The feature manifest publishes this form as `memory.absolute_disp32`.
+
+A value outside the signed 32-bit range is rejected with `E_RANGE` and must not replace an existing output file. This includes positive literals such as `0x80000000` and `0xFFFFFFFF`, which are not silently reinterpreted as negative displacements. An absolute address combined with an index or scale, such as `[0xB8000+rax*4]`, is not part of this form; use an explicit base register instead. Missing brackets, an empty bracket pair and other malformed forms are rejected with `E_SYNTAX`.
+
+The exact bytes are pinned by `tests/absolute-memory-v1.asm` and `tests/absolute-memory-v1.expected.bin` (291 bytes), whose reference output was produced with GNU `as --64` and `objcopy`. The fixture covers r8/r16/r32/r64 loads and stores, extended and low-byte registers, ALU/TEST, LEA, MOVZX/MOVSX, BT, SETcc and CMOVcc. Linux and Windows harnesses compare the complete output byte-for-byte and check out-of-range, base-less-index and malformed forms for atomic rejection.

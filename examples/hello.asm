@@ -1,4 +1,4 @@
-; A minimal flat-binary example.
+; Minimal RUASM 1.12.6 example.
 entry:
-    mov eax, 42
+    mov rax, 42
     ret
