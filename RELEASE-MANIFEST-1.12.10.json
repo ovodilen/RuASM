@@ -1,0 +1,37 @@
+{
+  "project": "RUASM",
+  "version": "1.12.10",
+  "target": "x86_64",
+  "output_format": "flat-binary",
+  "status": "engineering-candidate",
+  "feature_schema": 39,
+  "grammar": "0.29",
+  "language_specification": "0.39",
+  "semantics": "0.35",
+  "agent_contract": "0.40",
+  "metrics": {
+    "instruction_spellings": 150,
+    "operand_patterns": 567,
+    "declarative_isa_descriptors": 93
+  },
+  "verification": {
+    "linux_build_and_regression": "passed-in-preparation-environment",
+    "bootstrap_and_evolution": "passed-in-preparation-environment",
+    "windows_pe_cross_build_and_static_audit": "passed-in-preparation-environment",
+    "native_windows_self_host_and_tests": "passed-recipient-reported-2026-12-07",
+    "fresh_fasm_speed_rss_benchmark": "not-run",
+    "altlinux_p11_integrated_gate": "not-run",
+    "patent_freedom_to_operate": "not-assessed"
+  },
+  "windows_fixed_point": {
+    "bytes": 66048,
+    "sha256": "f4ffaa86f092e80c94e02d60b721d716037f1db54d24f373c13b00bc932e5569"
+  },
+  "limitations": [
+    "partial x86-64 ISA",
+    "flat-binary output only",
+    "no complete linker/ABI/SDK",
+    "no demonstrated agent productivity advantage",
+    "no patent/FTO legal opinion"
+  ]
+}

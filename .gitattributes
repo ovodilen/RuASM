@@ -1,11 +1,4 @@
-.gitattributes text eol=lf
-.gitignore text eol=lf
-LICENSE text eol=lf
-*.asm text eol=lf
-*.md text eol=lf
-*.json text eol=lf
-*.sh text eol=lf
-*.ebnf text eol=lf
+* text=auto eol=lf
 *.bin binary
 *.exe binary
 bin/linux-x86_64/ruasm binary

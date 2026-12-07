@@ -1,9 +1,9 @@
-# RUASM 1.12.6 — provenance and reproducibility scope
+# RUASM 1.12.10 — public provenance and reproducibility scope
 
-This compact public distribution publishes the RUASM 1.12.6 Linux and Windows compiler binaries, shared source core, platform-specific source fragments, generated translation units, current feature schema/example, language specification, and selected exact-byte regression fixtures.
+This compact public distribution publishes the RUASM 1.12.10 Linux and Windows binaries, shared core and platform source fragments, generated source units, current feature schema/example, language grammar/specification/semantics, AI-agent contract and selected exact-byte fixtures.
 
-The current engineering build record states that the compiler was rebuilt from the pinned RUASM 1.11.5 transition seed and reached a byte-identical Stage1 → Stage2 → Stage3 fixed point. The ROOT SEED 1.0.8 record is scoped to reproducing its own historical source/binary and building the legacy Stage0; it is not represented as an independent root for the current compiler.
+The current engineering build record verifies the pinned RUASM 1.11.5 transition seed through Stage1 → Stage2 → Stage3 fixed point. The recipient subsequently reported a native Windows Stage1/Stage2 fixed point and complete required Windows test suite; the summary is included in `RELEASE-NOTES-RU-1.12.10.md`. The compact public repository does not include all historical seed binaries, internal audit workspaces or complete private qualification evidence; those remain in the private engineering repository.
 
-The compact public package intentionally omits the historical seed binaries, internal audit workspaces, full qualification samples, and the complete private bootstrap archive. Consequently, this repository alone is not the complete bootstrap-evidence package. The detailed engineering record is retained separately.
+FASM is an external differential oracle and is not part of the production compiler build/bootstrap chain. The new three-operand IMUL fixture matches FASM 1.73.35 and GNU `as --64`/`objcopy` for that fixture only. This does not establish full FASM parity or global x86-64 coverage.
 
-The current CLI fast-path patch is an engineering candidate. Its AMD EPYC timing result does not qualify Intel N95/WSL2 performance; the target-host rerun remains pending. Full FASM parity, complete x86-64 coverage, formal L7 acceptance, and legal patent/FTO clearance are not claimed.
+The public package does not claim complete x86-64 coverage, current-version speed/RSS parity, measured AI-agent reliability gains, a complete object/linker/ABI/SDK pipeline, operating-system readiness or patent freedom-to-operate. Provenance records are not a legal FTO opinion.

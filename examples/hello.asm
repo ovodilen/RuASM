@@ -1,4 +1,5 @@
-; Minimal RUASM 1.12.6 example.
+; Small, canonical Alpha3 example.
 entry:
-    mov rax, 42
+    mov rax, 41
+    add rax, +1
     ret

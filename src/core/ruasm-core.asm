@@ -590,26 +590,87 @@ mov r15,rax
 call emit_mem
 ret
 handle_jmp:
-xor rax,rax
-db 15,182,67,4
+mov rax,4
+call handle_indirect
+cmp rax,0
+jne handle_indirect_done
+mov rax,0xe9
 mov [rbp+40],rax
 xor rax,rax
 mov [rbp+48],rax
 mov [rbp+56],rax
-xor rax,rax
-db 15,182,67,5
+mov rax,0xeb
 mov [rbp+72],rax
 jmp handle_branch
 handle_call:
-xor rax,rax
-db 15,182,67,4
+mov rax,2
+call handle_indirect
+cmp rax,0
+jne handle_indirect_done
+mov rax,0xe8
 mov [rbp+40],rax
 xor rax,rax
 mov [rbp+48],rax
 mov [rbp+56],rax
-xor rax,rax
 mov [rbp+72],rax
 jmp handle_branch
+handle_indirect_done:
+ret
+handle_indirect:
+mov rbx,op_misc+IMAGE_VA
+mov [rbx+120],rax
+mov rsi,r8
+call skip_separators
+db 15,182,22
+cmp rdx,91
+je handle_indirect_memory
+call read_reg
+cmp rax,0-1
+je handle_indirect_none
+cmp rax,16
+jae syntax_error
+mov r9,rax
+call skip_spaces
+db 15,182,22
+cmp rdx,0
+je handle_indirect_reg_ok
+cmp rdx,59
+jne syntax_error
+handle_indirect_reg_ok:
+cmp r9,8
+jb handle_indirect_reg_rex
+mov rax,0x41
+call emit_byte
+handle_indirect_reg_rex:
+mov rax,0xff
+call emit_byte
+mov rax,r9
+db 72,131,224,7
+mov rbx,op_misc+IMAGE_VA
+mov rcx,[rbx+120]
+db 72,193,225,3
+add rax,rcx
+add rax,0xc0
+call emit_byte
+mov rax,1
+ret
+handle_indirect_memory:
+call parse_one
+mov rbx,op1+IMAGE_VA
+mov rax,[rbx]
+cmp rax,3
+jne syntax_error
+mov rdx,op_misc+IMAGE_VA
+mov r9,[rdx+120]
+mov rbx,op1+IMAGE_VA
+xor r10,r10
+mov r15,0xff
+call emit_mem
+mov rax,1
+ret
+handle_indirect_none:
+xor rax,rax
+ret
 handle_je:
 mov rax,0x0f
 mov [rbp+40],rax
@@ -1620,6 +1681,8 @@ handle_push:
  je push_register_parse
  cmp rax,4
  je push_immediate
+ cmp rax,3
+ je push_memory_operand
  cmp rax,6
  jne syntax_error
  mov rdx,op_misc+IMAGE_VA
@@ -1652,6 +1715,12 @@ mov rbx,r15
 mov r11,4
 call emit_le
 ret
+push_memory_operand:
+mov r9,6
+xor r10,r10
+mov r15,0xff
+call emit_mem
+ret
 handle_pop:
  db 0x0f,0xb6,0x43,4
  mov rdx,op_misc+IMAGE_VA
@@ -1662,11 +1731,19 @@ handle_pop:
  mov rax,[rbx]
  cmp rax,1
  je push_register_parse
+ cmp rax,3
+ je pop_memory_operand
  cmp rax,6
  jne syntax_error
  mov rdx,op_misc+IMAGE_VA
  db 0xc6,0x42,0x7c,0x02
 jmp push_register_parse
+pop_memory_operand:
+xor r9,r9
+xor r10,r10
+mov r15,0x8f
+call emit_mem
+ret
 emit_isa_opcode_plus_register:
  mov rdx,op_misc+IMAGE_VA
  mov al,[rdx+124]
@@ -1913,7 +1990,18 @@ mov rdx,op_misc+IMAGE_VA
 mov [rdx+56],rax
 db 15,182,67,5
 mov [rdx+64],rax
-call parse_one
+mov rdi,op1+IMAGE_VA
+call parse_operand
+mov rsi,r8
+call skip_spaces
+db 15,182,22
+cmp rdx,44
+je muldiv_two
+cmp rdx,0
+je muldiv_unary
+cmp rdx,59
+jne syntax_error
+muldiv_unary:
 mov rbx,op1+IMAGE_VA
 mov rax,[rbx]
 cmp rax,1
@@ -1976,6 +2064,240 @@ add rax,rcx
 add rax,0xc0
 call emit_byte
 ret
+muldiv_two:
+mov rdx,op_misc+IMAGE_VA
+mov rax,[rdx+64]
+cmp rax,5
+jne syntax_error
+mov rdi,op2+IMAGE_VA
+call parse_operand
+mov rsi,r8
+call skip_spaces
+db 15,182,22
+cmp rdx,44
+je muldiv_three
+cmp rdx,0
+je muldiv_two_ready
+cmp rdx,59
+jne syntax_error
+jmp muldiv_two_ready
+muldiv_three:
+mov rdi,op3+IMAGE_VA
+call parse_operand
+mov rsi,r8
+call skip_spaces
+db 15,182,22
+cmp rdx,0
+je muldiv_three_ready
+cmp rdx,59
+jne syntax_error
+muldiv_three_ready:
+mov rbx,op1+IMAGE_VA
+mov rax,[rbx]
+cmp rax,1
+je muldiv_three_w64
+cmp rax,5
+je muldiv_three_w32
+cmp rax,6
+je muldiv_three_w16
+jmp syntax_error
+muldiv_three_w64:
+mov r10,8
+jmp muldiv_three_width
+muldiv_three_w32:
+mov r10,4
+jmp muldiv_three_width
+muldiv_three_w16:
+mov r10,2
+muldiv_three_width:
+mov r9,[rbx+8]
+mov rbx,op2+IMAGE_VA
+mov rax,[rbx]
+cmp rax,3
+je muldiv_three_source_valid
+mov rdx,op1+IMAGE_VA
+mov rcx,[rdx]
+cmp rax,rcx
+jne syntax_error
+muldiv_three_source_valid:
+mov rbx,op3+IMAGE_VA
+mov rax,[rbx]
+cmp rax,4
+jne syntax_error
+mov r15,[rbx+16]
+cmp r10,8
+jne muldiv_three_validate_width
+mov rax,r15
+mov rcx,0x80000000
+add rax,rcx
+db 72,193,232,32
+cmp rax,0
+jne range_error
+jmp muldiv_three_short_check
+muldiv_three_validate_width:
+call validate_gpr_immediate_width
+muldiv_three_short_check:
+mov rax,r15
+add rax,128
+db 72,193,232,8
+cmp rax,0
+je muldiv_three_short
+cmp r10,2
+je muldiv_three_short16_alias
+cmp r10,4
+je muldiv_three_short32_alias
+jmp muldiv_three_full
+muldiv_three_short16_alias:
+mov rcx,0xff80
+cmp r15,rcx
+jb muldiv_three_full
+mov rcx,0xffff
+cmp r15,rcx
+jbe muldiv_three_short
+jmp muldiv_three_full
+muldiv_three_short32_alias:
+mov rcx,0xffffff80
+cmp r15,rcx
+jb muldiv_three_full
+mov rcx,0xffffffff
+cmp r15,rcx
+jbe muldiv_three_short
+jmp muldiv_three_full
+muldiv_three_short:
+mov r15,0x6b
+jmp muldiv_three_encode
+muldiv_three_full:
+mov r15,0x69
+muldiv_three_encode:
+mov rbx,op2+IMAGE_VA
+mov rax,[rbx]
+cmp rax,3
+je muldiv_three_memory
+mov r11,[rbx+8]
+cmp r10,2
+jne muldiv_three_register_rex
+mov rax,0x66
+call emit_byte
+muldiv_three_register_rex:
+mov rax,0x40
+cmp r10,8
+jne muldiv_three_register_rex_r
+add rax,8
+muldiv_three_register_rex_r:
+cmp r9,8
+jb muldiv_three_register_rex_b
+add rax,4
+muldiv_three_register_rex_b:
+cmp r11,8
+jb muldiv_three_register_rex_emit
+add rax,1
+muldiv_three_register_rex_emit:
+cmp rax,0x40
+je muldiv_three_register_opcode
+call emit_byte
+muldiv_three_register_opcode:
+mov rax,r15
+call emit_byte
+mov rax,r9
+db 72,131,224,7
+db 72,193,224,3
+mov rcx,r11
+db 72,131,225,7
+add rax,rcx
+add rax,0xc0
+call emit_byte
+jmp muldiv_three_emit_immediate
+muldiv_three_memory:
+call emit_mem
+muldiv_three_emit_immediate:
+mov rbx,op3+IMAGE_VA
+mov rbx,[rbx+16]
+cmp r15,0x6b
+jne muldiv_three_emit_full_immediate
+mov r11,1
+jmp muldiv_three_emit_immediate_bytes
+muldiv_three_emit_full_immediate:
+mov r11,r10
+cmp r11,8
+jne muldiv_three_emit_immediate_bytes
+mov r11,4
+muldiv_three_emit_immediate_bytes:
+call emit_le
+ret
+muldiv_two_ready:
+mov rbx,op1+IMAGE_VA
+mov rax,[rbx]
+cmp rax,1
+je muldiv_two_w64
+cmp rax,5
+je muldiv_two_w32
+cmp rax,6
+je muldiv_two_w16
+jmp syntax_error
+muldiv_two_w64:
+mov r10,8
+jmp muldiv_two_width
+muldiv_two_w32:
+mov r10,4
+jmp muldiv_two_width
+muldiv_two_w16:
+mov r10,2
+muldiv_two_width:
+mov r9,[rbx+8]
+mov rbx,op2+IMAGE_VA
+mov rax,[rbx]
+cmp rax,3
+je muldiv_two_mem
+mov rdx,op1+IMAGE_VA
+mov rcx,[rdx]
+mov rdx,[rbx]
+cmp rdx,rcx
+jne syntax_error
+jmp muldiv_two_rr
+muldiv_two_rr:
+mov rdx,op_misc+IMAGE_VA
+mov [rdx+80],r10
+mov r10,[rbx+8]
+mov r11,0x40
+mov rax,[rdx+80]
+cmp rax,8
+jne muldiv_two_rr_no_w
+add r11,8
+muldiv_two_rr_no_w:
+cmp r9,8
+jb muldiv_two_rr_no_r
+add r11,4
+muldiv_two_rr_no_r:
+cmp r10,8
+jb muldiv_two_rr_no_b
+add r11,1
+muldiv_two_rr_no_b:
+cmp rax,2
+jne muldiv_two_rr_rex
+mov rax,0x66
+call emit_byte
+muldiv_two_rr_rex:
+cmp r11,0x40
+je muldiv_two_rr_opcode
+mov rax,r11
+call emit_byte
+muldiv_two_rr_opcode:
+mov rax,0x0f
+call emit_byte
+mov rax,0xaf
+call emit_byte
+mov rax,r9
+db 72,131,224,7
+db 72,193,224,3
+mov rcx,r10
+db 72,131,225,7
+add rax,rcx
+add rax,0xc0
+call emit_byte
+ret
+muldiv_two_mem:
+mov r15,0x1af
+jmp emit_mem
 handle_rol:
 mov rax,0
 jmp handle_shift

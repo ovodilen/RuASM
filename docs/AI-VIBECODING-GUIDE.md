@@ -1,12 +1,12 @@
 # RUASM — AI-agent vibecoding guide
 
-This document is the authoritative companion for ИИ-агентов, which write RUASM 1.12.2
+This document is the authoritative companion for ИИ-агентов, which write RUASM 1.12.10
 source by hand or generate it programmatically. The whole point of RUASM is that an agent
 can emit a few dozen exact bytes deterministically, with a small, stable grammar and
 machine-checkable error semantics, instead of discovering the language by trial and error.
 
 The single source of truth for accepted forms is the live manifest: `ruasm --features=json`
-(feature schema v31; current document contract v0.32). This guide is kept in sync with it by `tests/wp3-negative-contract.txt`
+(feature schema v39; current document contract v0.40). This guide is kept in sync with it by `tests/wp3-negative-contract.txt`
 and the WP-3 block in `windows/test.ps1` / `test.sh`. Anything the manifest does not
 advertise must be rejected loudly (E_SYNTAX/E_INPUT/E_IDENTIFIER/E_RANGE/E_UNDEFINED_SYMBOL/
 E_EQU_CYCLE), never silently turned into bytes.
@@ -53,16 +53,34 @@ ISA descriptors (`ruasm --features=json` publishes the authoritative list; `isa_
   `setcc`/`cmovcc` (16 conditions + aliases, exact 36 spellings reserved);
 - `shl`/`shr`/`sar`/`rol`/`ror`/`rcl`/`rcr` r64/r8 with imm8 or cl (no cl-forms of
   higher widths — rejected);
-- `inc`/`dec`/`not`/`neg` register forms, all widths.
+- `inc`/`dec`/`not`/`neg` register forms, all widths;
+- two-operand `imul r16/r32/r64, r/m16/r/m32/r/m64` (`0F AF /r`): the destination register
+  selects the width, a register source must match it, and a memory source is read at that width.
 
 **Do not emit**: high-byte `AH/CH/DH/BH` (REX conflict, rejected), `LOCK`, memory-immediate
-bit operations, far/indirect control transfer (`jmp [rax]`, `call [rax]`, `jmp far`, `call far`),
-`loop`/`jcxz`/`jrcxz`, x87/MMX/SSE, ALU/TEST `mem,imm`, two-operand `imul`,
+bit operations, far control transfer (`jmp far`, `call far`), `loop`/`jcxz`/`jrcxz`,
+x87/MMX/SSE, ALU/TEST `mem,imm`,
+two-operand immediate-source `imul` (`imul rax,5`),
 32-bit base/index in addressing (`mov rax,[r13d]`), and any extra token on a zero-operand
 fixed-opcode form (`nop rax`, `hlt 1`, `clc rax`, ...). These are *unsupported by contract*
 and must fail loudly with an E_* diagnostic, never be improvised into bytes. The enumerated,
 machine-checked list lives in `tests/wp3-negative-contract.txt` and is asserted by the WP-3
 block of `test.sh` / `windows/test.ps1`.
+
+Near indirect control transfer is supported in 1.12.8 exactly as `jmp r64`, `jmp [mem64]`
+(`FF /4`), `call r64` and `call [mem64]` (`FF /2`). The width is fixed at 64 bits; r32/r16/r8,
+far/segment and size-qualified memory forms are rejected. Read `instructions.indirect_branches`.
+
+Two distinct multi-operand `imul` forms are supported. The two-operand form is exactly
+`imul r16/r32/r64, r/m16/r/m32/r/m64` (`0F AF /r`): the destination selects the width; a
+register source must match it and memory width is inferred. The three-operand immediate form
+is exactly `imul destination, source, immediate` (`6B /r ib` or `69 /r iw|id`), with destination
+r16/r32/r64, same-width register or inferred-width memory source, and an immediate third
+operand. The compiler prefers sign-extended imm8; an r64 full immediate must fit signed imm32.
+Do not use the non-standard shorthand `imul rax, 5`; the two-operand immediate-source form is
+rejected. r8, mixed widths, memory destination, non-immediate third operand and extra operands
+are rejected. One-operand Group-3 forms are unchanged. Read `instructions.imul_operands` and
+`instructions.imul_immediate` separately.
 
 `ret` has exactly two accepted forms: no operand (`C3`) and one unsigned `imm16`
 (`C2 iw`, little-endian, range `0..65535`). `ret -1` and `ret 65536` are `E_RANGE`;
@@ -116,8 +134,8 @@ code that relies on mnemonic names as identifiers.
 
 ## 7. Implicit-operand string instructions and stack-width rules
 
-RUASM 1.12.2 publishes 58 entries in `instructions.no_operand`. The string-family entries (`MOVSB/MOVSW/MOVSD/MOVSQ`, `CMPS*`, `SCAS*`, `STOS*`, `LODS*`) take no explicit source operands but operate through RSI/RDI and the accumulator as documented in `spec/SEMANTICS-0.28.md`. Each instruction processes exactly one element. `REP`, `REPE` and `REPNE` are not supported. The spelling `MOVSD` denotes the string move-dword instruction in this subset; SSE scalar `MOVSD` is not implemented.
+RUASM 1.12.10 publishes 58 entries in `instructions.no_operand`. The string-family entries (`MOVSB/MOVSW/MOVSD/MOVSQ`, `CMPS*`, `SCAS*`, `STOS*`, `LODS*`) take no explicit source operands but operate through RSI/RDI and the accumulator as documented in `spec/SEMANTICS-0.35.md`. Each instruction processes exactly one element. `REP`, `REPE` and `REPNE` are not supported. The spelling `MOVSD` denotes the string move-dword instruction in this subset; SSE scalar `MOVSD` is not implemented.
 
-Stack operations are not generic unary forms. `PUSH` accepts r16/r64 and signed imm8/imm32. `POP` accepts r16/r64 only. r32 forms, memory forms and `POP` immediate are rejected. The 16-bit register forms use prefix `66`; extended r16 registers also require `REX.B`. Consult `instructions.stack` before emitting either operation.
+Stack operations are not generic unary forms. `PUSH` accepts r16/r64, qword `[mem64]` (`FF /6`) and signed imm8/imm32. `POP` accepts r16/r64 and qword `[mem64]` (`8F /0`); `POP` has no immediate form. The memory width is fixed at 64 bits, so size-qualified memory forms are rejected; r32 forms are also rejected. The 16-bit register forms use prefix `66`; extended r16 registers also require `REX.B`. Consult `instructions.stack` and `instructions.stack_memory` before emitting either operation.
 
-Current normative sources: `spec/grammar-0.23.ebnf`, `spec/RUASM-LANGUAGE-SPEC-0.32.md`, `spec/SEMANTICS-0.28.md`, `agent/AGENT-CONTRACT-0.32.md`. The live payload is schema v31.
+Current normative sources: `spec/grammar-0.29.ebnf`, `spec/RUASM-LANGUAGE-SPEC-0.39.md`, `spec/SEMANTICS-0.35.md`, `agent/AGENT-CONTRACT-0.40.md`. The live payload is schema v39.

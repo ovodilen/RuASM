@@ -49,6 +49,7 @@ default_output_path equ bss+0x584000
 op1 equ bss+0x585000
 op2 equ bss+0x585040
 op_misc equ bss+0x585080
+op3 equ bss+0x585100
 sym_buffer equ bss+0x586000
 name_buffer equ bss+0x586100
 regbuf equ bss+0x586200

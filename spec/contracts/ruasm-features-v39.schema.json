@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ruasm.invalid/schemas/ruasm-features-v35.schema.json",
-  "title": "RUASM feature manifest v35 (1.12.6 performance and memory qualification)",
+  "$id": "https://ruasm.invalid/schemas/ruasm-features-v39.schema.json",
+  "title": "RUASM feature manifest v39 (1.12.10 three-operand IMUL immediate slice)",
   "type": "object",
   "required": [
     "schema_version",
@@ -24,7 +24,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 35
+      "const": 39
     },
     "compiler": {
       "type": "object",
@@ -41,7 +41,7 @@
         },
         "version": {
           "type": "string",
-          "const": "1.12.6"
+          "const": "1.12.10"
         },
         "host": {
           "type": "string"
@@ -910,16 +910,177 @@
             "enum": [
               "PUSH r64",
               "PUSH r16",
+              "PUSH [mem64]",
               "PUSH imm8",
               "PUSH imm32",
               "POP r64",
-              "POP r16"
+              "POP r16",
+              "POP [mem64]"
             ]
           },
-          "minItems": 6,
-          "maxItems": 6,
+          "minItems": 8,
+          "maxItems": 8,
           "uniqueItems": true,
-          "description": "Exact accepted PUSH/POP forms for RUASM 1.12.1."
+          "description": "Exact accepted PUSH/POP forms for RUASM 1.12.9."
+        },
+        "stack_memory": {
+          "type": "object",
+          "description": "RUASM 1.12.9 PUSH/POP r/m64 memory forms.",
+          "required": [
+            "operand_form",
+            "width_bytes",
+            "encodings",
+            "addressing",
+            "width_policy",
+            "unsupported"
+          ],
+          "properties": {
+            "operand_form": {
+              "const": "[mem64]"
+            },
+            "width_bytes": {
+              "const": 8
+            },
+            "encodings": {
+              "type": "object",
+              "required": [
+                "PUSH",
+                "POP"
+              ],
+              "properties": {
+                "PUSH": {
+                  "const": "FF /6"
+                },
+                "POP": {
+                  "const": "8F /0"
+                }
+              },
+              "additionalProperties": false
+            },
+            "addressing": {
+              "const": "same base+index*scale+disp32 and absolute [disp32] operands as the memory families"
+            },
+            "width_policy": {
+              "const": "fixed-qword; no size qualifier"
+            },
+            "unsupported": {
+              "const": [
+                "r32",
+                "r16",
+                "size-qualified memory operands"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "indirect_branches": {
+          "type": "object",
+          "description": "RUASM 1.12.9 near indirect JMP/CALL r/m64 forms.",
+          "required": [
+            "mnemonics",
+            "operand_forms",
+            "width_bytes",
+            "encodings",
+            "addressing",
+            "width_policy",
+            "branch_encoding",
+            "unsupported"
+          ],
+          "properties": {
+            "mnemonics": {
+              "const": [
+                "JMP",
+                "CALL"
+              ]
+            },
+            "operand_forms": {
+              "const": [
+                "r64",
+                "[mem64]"
+              ]
+            },
+            "width_bytes": {
+              "const": 8
+            },
+            "encodings": {
+              "type": "object",
+              "required": [
+                "JMP",
+                "CALL"
+              ],
+              "properties": {
+                "JMP": {
+                  "const": "FF /4"
+                },
+                "CALL": {
+                  "const": "FF /2"
+                }
+              },
+              "additionalProperties": false
+            },
+            "addressing": {
+              "const": "same base+index*scale+disp32 and absolute [disp32] operands as the memory families"
+            },
+            "width_policy": {
+              "const": "fixed-qword; no size qualifier"
+            },
+            "branch_encoding": {
+              "const": "fixed-size near indirect; no rel8/rel32 relaxation"
+            },
+            "unsupported": {
+              "const": [
+                "r32",
+                "r16",
+                "r8",
+                "far",
+                "segment",
+                "size-qualified memory operands"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "imul_operands": {
+          "type": "object",
+          "description": "RUASM 1.12.9 two-operand IMUL r16/r32/r64, r/m forms without an immediate source.",
+          "required": [
+            "mnemonic",
+            "operand_forms",
+            "encoding_hex",
+            "width_policy",
+            "unsupported"
+          ],
+          "properties": {
+            "mnemonic": {
+              "const": "IMUL"
+            },
+            "operand_forms": {
+              "const": [
+                "r16,r16",
+                "r16,[mem]",
+                "r32,r32",
+                "r32,[mem]",
+                "r64,r64",
+                "r64,[mem]"
+              ]
+            },
+            "encoding_hex": {
+              "const": "0f af /r"
+            },
+            "width_policy": {
+              "const": "destination-register; register source must match; memory source width follows the destination register"
+            },
+            "unsupported": {
+              "const": [
+                "r8",
+                "immediate source in the two-operand form",
+                "mismatched register widths",
+                "memory destination",
+                "third operand"
+              ]
+            }
+          },
+          "additionalProperties": false
         },
         "ret_immediate": {
           "type": "object",
@@ -961,6 +1122,57 @@
             }
           },
           "additionalProperties": false
+        },
+        "imul_immediate": {
+          "type": "object",
+          "description": "RUASM 1.12.10 three-operand IMUL with an immediate source.",
+          "required": [
+            "mnemonic",
+            "operand_forms",
+            "encoding_short",
+            "encoding_full",
+            "width_policy",
+            "immediate_policy",
+            "unsupported"
+          ],
+          "properties": {
+            "mnemonic": {
+              "const": "IMUL"
+            },
+            "operand_forms": {
+              "const": [
+                "r16,r16,imm",
+                "r16,[mem],imm",
+                "r32,r32,imm",
+                "r32,[mem],imm",
+                "r64,r64,imm",
+                "r64,[mem],imm"
+              ]
+            },
+            "encoding_short": {
+              "const": "6b /r ib"
+            },
+            "encoding_full": {
+              "const": "69 /r iw|id"
+            },
+            "width_policy": {
+              "const": "destination-register; register source must match; memory source width follows the destination register"
+            },
+            "immediate_policy": {
+              "const": "prefer sign-extended imm8; otherwise r16 uses imm16, r32 uses imm32, and r64 uses sign-extended imm32"
+            },
+            "unsupported": {
+              "const": [
+                "r8",
+                "two-operand immediate source",
+                "mismatched register widths",
+                "memory destination",
+                "non-immediate third operand",
+                "out-of-range immediate"
+              ]
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -971,6 +1183,8 @@
         "byte_order",
         "extend",
         "multiply_divide",
+        "imul_operands",
+        "imul_immediate",
         "branches",
         "branch_encoding",
         "branch_relaxation",
@@ -982,6 +1196,8 @@
         "byte_order_encoding",
         "bit_operations",
         "stack",
+        "stack_memory",
+        "indirect_branches",
         "ret_immediate"
       ]
     },

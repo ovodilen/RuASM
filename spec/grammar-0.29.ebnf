@@ -1,6 +1,6 @@
-(* RUASM 1.12.4 canonical source grammar (specification 0.34; CMOVcc and bit-operation mnemonics use the shared instruction token class), EBNF.
+(* RUASM 1.12.10 canonical source grammar (specification 0.39; CMOVcc, bit-operation and two-/three-operand IMUL mnemonics use the shared instruction token class), EBNF.
    This is the canonical subset agents should emit. Parser limits and semantic
-   restrictions are specified in RUASM-LANGUAGE-SPEC-0.34.md. *)
+   restrictions are specified in RUASM-LANGUAGE-SPEC-0.39.md. *)
 
 source           = { line }, [ unterminated_line ] ;
 line             = line_content, newline ;
@@ -19,10 +19,13 @@ instruction      = no_operand
                  | stack_instruction
                  | one_operand
                  | two_operands
-                 | branch_instruction ;
+                 | branch_instruction
+                 | indirect_branch_instruction
+                 | imul_two_operand_instruction
+                 | imul_three_operand_instruction ;
 stack_instruction = push_instruction | pop_instruction ;
-push_instruction = "push", hspace, (register16 | register64 | immediate) ;
-pop_instruction  = "pop", hspace, (register16 | register64) ;
+push_instruction = "push", hspace, (register16 | register64 | memory | immediate) ;
+pop_instruction  = "pop", hspace, (register16 | register64 | memory) ;
 ret_instruction  = "ret", [ hspace, immediate ] ;
 no_operand       = "nop" | "syscall" | "clc" | "stc" | "cmc" | "cld"
                  | "std" | "cli" | "sti" | "hlt" | "int3" | "int1" | "leave"
@@ -52,10 +55,18 @@ cmovcc_mnemonic = "cmovo" | "cmovno" | "cmovb" | "cmovae" | "cmove" | "cmovne"
 cmovcc_destination = register16 | register32 | register64 ;
 cmovcc_source = register16 | register32 | register64 | memory ;
 branch_instruction = branch_mnemonic, hspace, identifier ;
+indirect_branch_instruction = indirect_branch_mnemonic, hspace,
+                              ( register64 | memory ) ;
+indirect_branch_mnemonic = "jmp" | "call" ;
 
 unary_instruction = "inc" | "dec" | "not" | "neg" | "bswap" ;
 group3_instruction = "mul" | "imul" | "div" | "idiv" ;
-(* Group-3 takes exactly one GPR operand; valid width is r8, r16, r32 or r64. *)
+(* Group-3 takes exactly one GPR operand; valid width is r8, r16, r32 or r64.
+   IMUL additionally has separate two-operand and three-operand productions below. *)
+imul_two_operand_instruction = "imul", hspace, imul_destination, [ hspace ], ",", [ hspace ], imul_source ;
+imul_destination = register16 | register32 | register64 ;
+imul_source      = register16 | register32 | register64 | memory ;
+imul_three_operand_instruction = "imul", hspace, imul_destination, [ hspace ], ",", [ hspace ], imul_source, [ hspace ], ",", [ hspace ], immediate ;
 two_operand_instruction = "mov" | "add" | "adc" | "sbb" | "sub"
                         | "and" | "or" | "xor" | "cmp" | "test"
                         | "lea" | "xchg" | "movzx" | "movsx"
@@ -110,7 +121,7 @@ letter           = "a".."z" | "A".."Z" ;
    - DB/DW/DD/DQ expressions must fit the directive widths (1/2/4/8 bytes), emit little-endian, and be comma-separated; overflow is E_RANGE.
    - Every mnemonic in no_operand has exactly zero operands. This includes fixed/control instructions and the implicit-operand string/conversion instructions; REP/REPE/REPNE prefixes are not in this grammar.
    - RET is the one instruction with an optional operand: no operand encodes C3; one immediate expression must evaluate to 0..65535 and encodes C2 iw in little-endian order. Any other RET operand class is E_SYNTAX; an out-of-range immediate is E_RANGE.
-   - In 64-bit mode PUSH accepts r16/r64 and signed immediate values encodable as imm8 or imm32; POP accepts r16/r64. PUSH/POP r32, memory forms and other operand classes are rejected with E_SYNTAX.
+   - In 64-bit mode PUSH accepts r16/r64, a qword memory operand and signed immediate values encodable as imm8 or imm32; POP accepts r16/r64 and a qword memory operand. PUSH/POP r32, size-qualified memory forms and other operand classes are rejected with E_SYNTAX.
    - Each instruction form must match the operand matrix in the spec.
    - Branch targets must resolve to labels, not EQU-only constants.
    - Register/memory widths, immediate ranges, and displacement ranges are checked.
@@ -123,7 +134,11 @@ letter           = "a".."z" | "A".."Z" ;
    - Shift/rotate destinations remain r64/r8; counts are imm8 or exactly CL.
    - One physical statement per line; labels occupy their own line.
    - The parser also accepts whitespace as an operand separator in two-operand
-     instructions; agents should emit the canonical comma form shown above. *)
+     instructions; agents should emit the canonical comma form shown above.
+   - Two-operand IMUL requires an r16/r32/r64 destination. A register source
+     must have the same width; a memory source is read at the destination
+     width. r8, mismatched register widths, memory destinations, immediate
+     sources and a third operand are rejected with E_SYNTAX. *)
 
 (* Beta7 extends the register-name inventory and the semantically accepted ALU/TEST width forms; all width-specific operand constraints are stated in the language specification. *)
 
@@ -150,7 +165,7 @@ letter           = "a".."z" | "A".."Z" ;
    MOVZX/MOVSX have an r16/r32/r64 destination and an r8 or memory source;
    memory source width is implicitly one byte. These are semantic operand
    constraints, not new tokens or size qualifiers. Exact encodings and rejects
-   are specified in RUASM-LANGUAGE-SPEC-0.31.md and SEMANTICS-0.26.md. *)
+   are specified in RUASM-LANGUAGE-SPEC-0.31.md and SEMANTICS-0.32.md. *)
 
 (* RUASM 1.11.0 adds BT/BTS/BTR/BTC as two-operand instructions:
    register/register, register/imm8 and memory/register. Byte-width,
@@ -164,6 +179,13 @@ letter           = "a".."z" | "A".."Z" ;
    PUSH/POP r32 are invalid in 64-bit mode and must not be inferred from the
    general operand nonterminal. Exact 16-bit base/extended-register encodings
    are pinned by tests/isa-stack-r16.asm in test.sh and windows/test.ps1. *)
+
+(* RUASM 1.12.7 stack memory: PUSH and POP also accept the `memory`
+   nonterminal as a qword r/m64 operand. PUSH [mem] encodes FF /6; POP [mem]
+   encodes 8F /0. The base+index*scale+disp32 and absolute [disp32] addressing
+   rules are shared with the other memory families; no size qualifier is
+   accepted because the stack width is fixed at 64 bits. Exact bytes are
+   pinned by tests/stack-memory-v1.asm in test.sh and windows/test.ps1. *)
 
 (* RUASM 1.12.1 RET imm16: RET leaves the zero-operand production and gains an
    optional 16-bit immediate. `ret` emits C3; `ret imm16` emits C2 followed by
@@ -180,3 +202,26 @@ letter           = "a".."z" | "A".."Z" ;
    grammar. Values outside -2147483648..2147483647 are rejected with E_RANGE.
    Exact bytes are pinned by tests/absolute-memory-v1.asm in test.sh and
    windows/test.ps1. *)
+
+(* RUASM 1.12.8 indirect branches: JMP and CALL additionally accept one
+   register64 or one memory operand. JMP r64 encodes FF /4; CALL r64 encodes
+   FF /2. The memory operand is a fixed qword r/m64 and uses the shared
+   base+index*scale+disp32 and absolute [disp32] addressing model; JMP [mem]
+   encodes FF /4 and CALL [mem] encodes FF /2. The indirect forms are
+   fixed-size and are not part of rel8/rel32 relaxation. r32, r16, r8, far,
+   segment and size-qualified memory forms are rejected. Exact bytes are
+   pinned by tests/indirect-branch-v1.asm in test.sh and windows/test.ps1. *)
+
+(* RUASM 1.12.9 two-operand IMUL: `imul r16/r32/r64, r/m16/r/m32/r/m64`
+   encodes 0F AF /r. The destination register selects the operand width; a
+   register source must match it, and a memory source is read at that width.
+   The standard three-operand immediate form is added separately in 1.12.10.
+   Exact bytes are pinned by tests/imul-operands-v1.asm. *)
+
+(* RUASM 1.12.10 three-operand immediate IMUL:
+   `imul r16/r32/r64, r/m16/r/m32/r/m64, immediate` encodes 6B /r ib when
+   sign-extended imm8 preserves the value, otherwise 69 /r iw or 69 /r id.
+   r64 full immediate is signed imm32; r16/r32 use the matching-width range
+   policy. r8, mixed widths, memory destination, non-immediate third operand,
+   extra operands and out-of-range values are rejected. The productions above
+   are syntactic; these width/class rules are semantic filters. *)

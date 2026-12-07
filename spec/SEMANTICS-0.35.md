@@ -1,4 +1,4 @@
-# RUASM Semantic Notes 0.30
+# RUASM Semantic Notes 0.35
 
 This companion defines RUASM-level meaning for the implemented subset. Machine-state effects and flags follow the x86-64 architecture for the selected instruction encoding. RUASM does not add an alternative virtual-machine execution model.
 
@@ -8,7 +8,7 @@ This companion defines RUASM-level meaning for the implemented subset. Machine-s
 - **Label:** binds a name to the current output offset; emits no bytes.
 - **`equ` symbol:** binds a name to the evaluated 64-bit integer expression; emits no bytes.
 
-Branch instructions (`jmp`, `call` and all supported conditional `jcc` forms) require a label declaration as their target. An `equ` constant is not a branch target, even when its numeric value equals a valid output offset.
+Direct branch instructions (`jmp label`, `call label` and all supported conditional `jcc` forms) require a label declaration as their target. An `equ` constant is not a direct branch target, even when its numeric value equals a valid output offset. The indirect forms `jmp r64`, `jmp [mem64]`, `call r64` and `call [mem64]` take a register or memory target and do not use a label.
 - **Data element:** `db`, `dw`, `dd` or `dq` emits exactly 1, 2, 4 or 8 bytes after unsigned range validation; bytes are written least-significant first (little-endian).
 - **Instruction:** emits the selected x86-64 encoding for one supported operand form.
 
@@ -68,9 +68,11 @@ The following summaries describe the intended architectural operation; exact fla
 | `XCHG a,b` | Exchange the two register values. |
 | `PUSH r64` | Decrement RSP by eight and store the 64-bit register value. |
 | `PUSH r16` | Decrement RSP by two and store the low 16 bits; the instruction carries operand-size prefix `66`. |
+| `PUSH [mem64]` | Decrement RSP by eight and store the qword read from the memory operand. |
 | `PUSH imm8` / `PUSH imm32` | Push the signed immediate, sign-extended to the 64-bit stack-operation width by the processor. RUASM accepts only signed imm8 or signed imm32 encoding ranges. |
 | `POP r64` | Load eight bytes from [RSP] into the 64-bit destination and increment RSP by eight. |
 | `POP r16` | Load two bytes from [RSP] into the 16-bit destination and increment RSP by two; the instruction carries prefix `66`. |
+| `POP [mem64]` | Load eight bytes from [RSP] into the qword memory operand and increment RSP by eight. |
 | `INC dst` / `DEC dst` | Increment/decrement the destination by one; x86-64 flag behavior applies (CF is preserved). |
 | `NOT dst` | Bitwise complement the destination; flags are not modified. |
 | `NEG dst` | Replace destination with its two's-complement negation. |
@@ -90,7 +92,9 @@ The following summaries describe the intended architectural operation; exact fla
 | `RET` | Pop the return instruction pointer from the stack and transfer control to it. |
 | `RET imm16` | Pop the return instruction pointer, then add the unsigned 16-bit immediate to RSP. |
 | `SYSCALL` | Execute the processor's SYSCALL instruction; operating-system ABI behavior is outside the assembler language contract. |
-| `JMP target` | Transfer control unconditionally to the resolved target. |
+| `JMP target` | Transfer control unconditionally to the resolved direct target. |
+| `JMP r64` / `JMP [mem64]` | Transfer control unconditionally to the address in the register or loaded from the qword memory operand. |
+| `CALL r64` / `CALL [mem64]` | Push the return address, then transfer control to the address in the register or loaded from the qword memory operand. |
 | `JE` / `JZ` | Transfer when ZF=1. |
 | `JNE` / `JNZ` | Transfer when ZF=0. |
 | `CALL target` | Push the return address and transfer control to the target. |
@@ -99,14 +103,14 @@ For `MOV r64, immediate`, RUASM uses the sign-extended `C7 /0 imm32` encoding wh
 
 ## Encoding and layout
 
-RUASM's implemented integer instruction forms are listed in `RUASM-LANGUAGE-SPEC-0.34.md` and in the compiler's `--features=json`. Immediate and signed 32-bit displacement widths are validated by the relevant encoding handler. Indexed memory operands use SIB; the index register may not be RSP, scale is one of 1/2/4/8, and REX.X is emitted for R8–R15 index registers. An absolute memory operand uses ModR/M `mod=00`, `r/m=100` and the SIB byte `base=101`, `index=100`, followed by a 32-bit displacement that the processor sign-extends to 64 bits; it has no base or index register. Conditional and unconditional branch relaxation follows the fixed-point policy in the language specification. The output is a flat byte sequence; RUASM does not create relocation records.
+RUASM's implemented integer instruction forms are listed in `RUASM-LANGUAGE-SPEC-0.39.md` and in the compiler's `--features=json`. Immediate and signed 32-bit displacement widths are validated by the relevant encoding handler. Indexed memory operands use SIB; the index register may not be RSP, scale is one of 1/2/4/8, and REX.X is emitted for R8–R15 index registers. An absolute memory operand uses ModR/M `mod=00`, `r/m=100` and the SIB byte `base=101`, `index=100`, followed by a 32-bit displacement that the processor sign-extends to 64 bits; it has no base or index register. Direct conditional and unconditional branch relaxation follows the fixed-point policy in the language specification. Indirect `JMP`/`CALL` register and memory forms are fixed-size and are not relaxed. The output is a flat byte sequence; RUASM does not create relocation records.
 
 
 ## Declarative fixed-opcode forms
 
 For instruction records with `form_id=1`, the operand count is exactly zero. The validator accepts only end-of-line or a semicolon comment after the mnemonic. Any additional token or comma is an `E_SYNTAX` error and must not publish a new output. The opcode bytes are read from the same record that is reported through `--features=json`; there is no separate handler-local encoding for these forms.
 
-The fixed-opcode table covers NOP (`90`), SYSCALL (`0F 05`) and the 30 additional fixed-opcode records. RET uses a specialized handler: no operand emits `C3`, and an `imm16` operand emits `C2 iw`. PUSH/POP register forms use the opcode-plus-register strategy (`50+rd` / `58+rd`) for r16/r64; PUSH immediate uses a specialized handler. The complete `instructions.no_operand` inventory has 58 entries; `tests/fixed-opcodes-v1.asm` emits 85 exact bytes covering all 58, including implicit-operand string/conversion forms.
+The fixed-opcode table covers NOP (`90`), SYSCALL (`0F 05`) and the 30 additional fixed-opcode records. RET uses a specialized handler: no operand emits `C3`, and an `imm16` operand emits `C2 iw`. PUSH/POP register forms use the opcode-plus-register strategy (`50+rd` / `58+rd`) for r16/r64; PUSH/POP memory forms use the shared memory encoder with `FF /6` and `8F /0`; PUSH immediate uses a specialized handler. Indirect `JMP`/`CALL` register and memory forms use a specialized handler that emits `FF /4` or `FF /2` and reuses the shared memory encoder for the `[mem64]` operand. The complete `instructions.no_operand` inventory has 58 entries; `tests/fixed-opcodes-v1.asm` emits 85 exact bytes covering all 58, including implicit-operand string/conversion forms.
 
 
 The current shift and rotate destination classes are restricted to `r64` and `r8`; the count is an immediate byte or `cl`. RUASM rejects other widths, memory destinations, non-CL count registers and immediate values outside `0..255`. Encoding follows the x86 Group-2 opcode extension for each mnemonic. The processor defines the effective count and flag behavior; programs should not assume that every status flag is defined for every count.
@@ -136,7 +140,7 @@ In RUASM 1.11.0, BSWAP accepts one r32 or r64 register. MOVZX and MOVSX accept r
 | `IDIV r32` | Signed divide EDX:EAX by the operand; quotient goes to EAX and remainder to EDX. |
 | `IDIV r64` | Signed divide RDX:RAX by the operand; quotient goes to RAX and remainder to RDX. |
 
-The processor defines the exact flag behavior and raises a divide exception for a zero divisor or a quotient that does not fit. RUASM does not perform static value-range analysis for these runtime conditions. The current compiler accepts one GPR register operand at widths r8/r16/r32/r64. Memory, immediate and high-byte register operands are rejected.
+The processor defines the exact flag behavior and raises a divide exception for a zero divisor or a quotient that does not fit. RUASM does not perform static value-range analysis for these runtime conditions. The one-operand compiler forms accept exactly one GPR register operand at widths r8/r16/r32/r64. Memory, immediate and high-byte register operands are rejected by those forms. RUASM 1.12.9 adds a separate two-operand `IMUL dst,src` form and RUASM 1.12.10 adds a three-operand immediate form; these forms do not change one-operand `MUL`, `DIV` or `IDIV`.
 
 Group-3 extension values are `/4` for MUL, `/5` for IMUL, `/6` for DIV and `/7` for IDIV. The 8-bit forms use opcode F6. The 16-bit forms use 66 F7, 32-bit forms use F7, and 64-bit forms use REX.W F7. R8–R15 additionally require REX.B at each width; the 16-bit operand-size prefix precedes REX. Invalid forms produce `E_SYNTAX` and do not replace a previously existing output file.
 
@@ -195,7 +199,7 @@ The Beta8 ISA table stores descriptor bytes for the ALU and TEST families. These
 
 Jcc instructions do not alter flags. At execution time, the processor tests the flags produced by earlier instructions: JO = OF; JNO = not OF; JB = CF; JAE = not CF; JE/JZ = ZF; JNE/JNZ = not ZF; JBE = CF or ZF; JA = not CF and not ZF; JS = SF; JNS = not SF; JP = PF; JNP = not PF; JL = SF != OF; JGE = SF == OF; JLE = ZF or SF != OF; JG = not ZF and SF == OF. The assembler only encodes these predicates; it does not evaluate runtime flags.
 
-Every conditional branch accepts a label target and is eligible for rel8/rel32 relaxation. The selected encoding is byte-for-byte equivalent in condition semantics. CALL remains a rel32-only transfer.
+Every conditional branch accepts a label target and is eligible for rel8/rel32 relaxation. The selected encoding is byte-for-byte equivalent in condition semantics. Direct `CALL label` remains a rel32-only transfer. Indirect `JMP`/`CALL` register and memory forms are fixed-size `FF /4` or `FF /2` encodings and do not participate in relaxation.
 
 
 ## Beta10 semantic boundary
@@ -224,7 +228,7 @@ Every recursive parenthesized expression owns a saved AST-builder operand-stack 
 
 ## Declarative ISA registry semantics (Beta12)
 
-The ISA registry has a fixed eight-byte record. Bytes 0..5 preserve the previous mnemonic/handler/form/descriptor layout; byte 6 selects an operand contract; byte 7 selects an encoding strategy. The IDs are descriptive, stable within ISA model v4, and are exposed in feature schema v21. Dispatch still uses the handler ID. The added fields do not by themselves authorize additional operand forms. JMP and CALL are the first branch handlers that consume their opcode bytes from this registry. JMP remains relaxable between rel8 and rel32; CALL remains rel32-only. All previously supported source semantics and machine-code bytes are required to remain identical to Beta11.
+The ISA registry has a fixed eight-byte record. Bytes 0..5 preserve the previous mnemonic/handler/form/descriptor layout; byte 6 selects an operand contract; byte 7 selects an encoding strategy. The IDs are descriptive, stable within ISA model v4, and are exposed in feature schema v21. Dispatch still uses the handler ID. The added fields do not by themselves authorize additional operand forms. JMP and CALL are the first branch handlers that consume their direct-branch opcode bytes from this registry. Direct JMP remains relaxable between rel8 and rel32; direct CALL remains rel32-only. The indirect JMP/CALL forms introduced in 1.12.8 are specialized handler forms and do not consume the direct-branch descriptor bytes. All previously supported source semantics and machine-code bytes are required to remain identical to Beta11.
 
 
 ## SETcc architectural semantics (RUASM 1.11.0)
@@ -252,7 +256,7 @@ Encoding uses `0F B6 /r` for MOVZX and `0F BE /r` for MOVSX. `66` selects an r16
 
 ## BT, BTS, BTR and BTC
 
-RUASM accepts the exact forms listed by `instructions.bit_operations` in feature schema v34: matching-width register/register (`r16/r32/r64`), register/immediate-byte, and inferred-width memory/register. `BT` is read-only; `BTS`, `BTR` and `BTC` modify the selected destination bit. All four place the original selected bit in CF. Other arithmetic status flags are undefined by the x86 instruction semantics and must not be relied upon.
+RUASM accepts the exact forms listed by `instructions.bit_operations` in feature schema v39: matching-width register/register (`r16/r32/r64`), register/immediate-byte, and inferred-width memory/register. `BT` is read-only; `BTS`, `BTR` and `BTC` modify the selected destination bit. All four place the original selected bit in CF. Other arithmetic status flags are undefined by the x86 instruction semantics and must not be relied upon.
 
 For a register destination, the processor uses the low bits of the bit index corresponding to the operand width. For a memory destination with a register index, x86 uses bit-string addressing: the signed bit index selects both the bit within the operand-sized element and an element offset from the supplied effective address. The compiler does not expand this into extra address arithmetic. Memory width is inferred from the same-width source register. Immediate memory forms and LOCK-prefixed forms are not accepted in RUASM 1.11.1.
 The register/immediate encoding is `0F BA /4..7 ib`, with extension `/4` for BT, `/5` for BTS, `/6` for BTR and `/7` for BTC. Register/register and memory/register encodings are `0F A3` (BT), `0F AB` (BTS), `0F B3` (BTR) and `0F BB` (BTC), each with a ModR/M register operand. The operand-size and REX prefixes select the advertised 16-, 32- and 64-bit widths.
@@ -272,9 +276,17 @@ The generic AST root cache retains an 8-byte entry per expression start, keyed b
 
 The supported register stack forms in 64-bit mode are `PUSH r16`, `PUSH r64`, `POP r16` and `POP r64`. A 16-bit push decrements RSP by 2 and stores two bytes; a 16-bit pop reads two bytes and increments RSP by 2. The default 64-bit forms transfer eight bytes. For `POP rsp`, the architectural POP ordering applies: the value read from the old stack top becomes the destination RSP. The assembler does not rewrite or widen the operand.
 
-`PUSH imm8` and `PUSH imm32` both push a sign-extended immediate as defined by x86-64. RUASM accepts only values representable as signed imm8 or signed imm32; values outside signed imm32 range are rejected with `E_SYNTAX` by this implementation's form validator. (The generic integer-expression evaluator still evaluates 64-bit bit-vectors; this PUSH-specific restriction is applied at instruction validation.) `POP` has no immediate form. `PUSH/POP r32`, memory, and other unadvertised operand classes are rejected with `E_SYNTAX`.
+`PUSH imm8` and `PUSH imm32` both push a sign-extended immediate as defined by x86-64. RUASM accepts only values representable as signed imm8 or signed imm32; values outside signed imm32 range are rejected with `E_SYNTAX` by this implementation's form validator. (The generic integer-expression evaluator still evaluates 64-bit bit-vectors; this PUSH-specific restriction is applied at instruction validation.) `POP` has no immediate form. `PUSH/POP r32`, size-qualified memory forms, and other unadvertised operand classes are rejected with `E_SYNTAX`.
 
 The exact r16 encoding pattern is `66 50+rd` for PUSH and `66 58+rd` for POP, with `REX.B` (`41`) inserted when `rd >= 8`. Exact byte order for all 16 register indices in both directions is frozen in `tests/isa-stack-r16.asm` and `tests/isa-stack-r16.expected.bin` (80 bytes).
+
+## RUASM 1.12.7 stack memory semantics
+
+RUASM 1.12.7 adds the qword memory stack forms `PUSH [mem64]` and `POP [mem64]`. `PUSH [mem64]` decrements RSP by eight and stores the qword read from the source address (`FF /6`). `POP [mem64]` loads eight bytes from the old stack top into the destination address and increments RSP by eight (`8F /0`). These are the standard x86-64 r/m64 stack encodings; the processor, not the assembler, validates that both the stack slot and the supplied address are mapped and writable.
+
+The memory operand uses the same addressing model as the other memory families: `[base+index*scale+disp32]`, the RSP/RBP special encodings, extended base/index registers and the absolute `[disp32]` form with a signed 32-bit displacement. The width is fixed at 64 bits, so no size qualifier is accepted and no operand-size prefix is emitted. Combining a size keyword with the bracket expression, adding an immediate to `POP`, using an r32/r16 base register, an invalid scale, or a displacement outside signed 32-bit range is rejected with a stable `E_*` diagnostic and does not replace an existing output file.
+
+The exact stack memory encoding pattern is frozen in `tests/stack-memory-v1.asm` and `tests/stack-memory-v1.expected.bin` (136 bytes), covering base, extended base, RSP/RBP special cases, disp8/disp32 boundaries, index and scale, extended index and absolute `[disp32]`. A GNU `as` oracle script, `tests/oracles/verify-stack-memory-v1.sh`, independently reproduces the same bytes where `as`/`objcopy` are available.
 
 ## RUASM 1.12.3 implicit-operand instruction semantics
 
@@ -343,3 +355,30 @@ For `MOV`, the data width and read/write direction are determined by the registe
 ## RUASM 1.12.5 mov r64,immediate width semantics
 
 `MOV` with a 64-bit destination and an immediate operand accepts `-2147483648..2147483647` as the seven-byte sign-extended form (`REX.W C7 /0 imm32`) and `2147483648..0xFFFFFFFFFFFFFFFF` as the ten-byte movabs form (`REX.W B8+rd imm64`). Values below `-2147483648` are treated as unsigned 64-bit literals when they fit in `0..0xFFFFFFFFFFFFFFFF` and therefore encode as movabs; the encoder never wraps, truncates or sign-truncates a literal to force the shorter form. A literal outside the unsigned 64-bit range is `E_RANGE` and no output file is published or replaced. `r8`, `r16` and `r32` destinations keep their own width rules: `0..255`/`-128..-1` for `r8`, `0..65535` for `r16`, `0..4294967295` for `r32`. Exact bytes are pinned by `tests/64-bit-immediate-r64-v1.asm` and `tests/64-bit-immediate-r64-v1.expected.bin` (125 bytes, GNU `as --64` oracle).
+
+## RUASM 1.12.8 indirect branch semantics
+
+`JMP r64` transfers control to the 64-bit address in the source register. `JMP [mem64]` loads a 64-bit target address from the effective address and transfers control to it. Neither form changes RSP or the status flags.
+
+`CALL r64` and `CALL [mem64]` compute the return address (the address of the instruction following the complete indirect call encoding), decrement RSP by eight, store the return address at the new stack top, and transfer control to the target. The target is the register value or the 64-bit value loaded from memory. The status flags are not modified.
+
+The indirect forms use the same memory addressing model as the other memory families: base+index*scale+disp32, with an optional index and scale, and the absolute `[disp32]` form. The operand width is fixed at 64 bits; no size qualifier is accepted. The processor, not the assembler, validates whether the target address and stack slot are mapped and executable/writable at run time.
+
+`r32`, `r16` and `r8` register operands, far/segment transfers, size-qualified memory operands, extra operands, malformed brackets, invalid scales and out-of-range displacements are rejected with `E_SYNTAX` or `E_RANGE` and do not publish or replace output. Exact bytes are pinned by `tests/indirect-branch-v1.asm` and `tests/indirect-branch-v1.expected.bin` (234 bytes, 70 forms); `tests/oracles/verify-indirect-branch-v1.sh` independently reproduces the golden bytes with GNU `as`/`objcopy` where available.
+
+## RUASM 1.12.9 two-operand IMUL semantics
+
+`IMUL dst, src` multiplies the signed values in the destination register and the source operand, then stores the low half of the product in the destination register. The destination is r16, r32 or r64 and determines the operation width. A register source must have the same width; a memory source is read at the destination width. The full-width signed product is formed internally and its high half is discarded; CF and OF are set when the discarded half is not merely the sign extension of the stored half, following x86-64 semantics. The other status flags are undefined by the instruction.
+
+This two-operand form is distinct from one-operand `IMUL`, which multiplies the implicit accumulator and writes the double-width product to AX, DX:AX, EDX:EAX or RDX:RAX. `IMUL r8, r8`, mismatched register widths, a memory destination, an immediate source and a third operand are not accepted; they fail with `E_SYNTAX` and do not publish or replace output. An out-of-range memory displacement fails with `E_RANGE`.
+
+Encoding is `0F AF /r` with the destination in the ModR/M `reg` field and the register or memory source in `r/m`. The 16-bit form carries `66` before any REX byte, the 32-bit form uses the default operand size, and the 64-bit form carries `REX.W`. Extended destination and base registers set REX.R/REX.B, extended index registers set REX.X, and the shared memory encoder supplies SIB and displacement bytes. Exact bytes are pinned by `tests/imul-operands-v1.asm` and `tests/imul-operands-v1.expected.bin` (191 bytes, 34 forms); `tests/oracles/verify-imul-operands-v1.sh` independently reproduces the golden bytes with GNU `as`/`objcopy` where available.
+
+
+## RUASM 1.12.10 three-operand IMUL immediate semantics
+
+`IMUL dst, src, imm` multiplies the signed value of the register or memory source by the signed immediate value and stores the low destination-width bits in `dst`. The destination is r16, r32 or r64. A register source must have the same width; memory width is inferred from the destination. The immediate is sign-extended when encoded with the short form. CF and OF are set when the mathematical product does not fit the signed destination width; SF, ZF, AF and PF are undefined by the instruction.
+
+The encoder prefers opcode `6B /r ib` when the immediate value is representable by sign-extended imm8 at the destination width. Otherwise it emits `69 /r iw` for r16 or `69 /r id` for r32/r64. For r64, the full immediate must fit signed 32-bit range. For r16/r32, the value must fit the existing corresponding-width immediate bit-pattern policy. Immediate bytes are little-endian. The destination occupies ModR/M `reg`; the source register/memory operand occupies `r/m`. Prefix rules are `66` for r16, default operand size for r32, and `REX.W` for r64; extended destination/source/base/index registers use the shared REX and memory encoding rules.
+
+The form does not mean `dst = dst * src * imm`: the prior contents of `dst` are not a multiplicand. The two-operand `IMUL dst,src` remains a separate `0F AF /r` operation. The non-standard two-operand spelling `imul rax,5`, r8, mismatched register widths, memory destination, non-immediate third operand, fourth operand and out-of-range immediates are rejected with `E_SYNTAX` or `E_RANGE`. A failed assembly does not publish or replace output. Exact bytes are pinned by the 82-byte, 15-form `tests/imul-immediate-v1.asm`; RUASM, FASM 1.73.35 and GNU `as --64`/`objcopy` produce identical bytes for this fixture.
