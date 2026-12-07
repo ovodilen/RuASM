@@ -87,10 +87,11 @@ are rejected. One-operand Group-3 forms are unchanged. Read `instructions.imul_o
 `ret rax`, a label operand and a second operand are `E_SYNTAX`. The exact bytes are
 pinned by `tests/ret-imm16.asm`.
 
-There are no accepted-but-manifest-undeclared PUSH/POP register widths in 1.12.2:
-only r16/r64 are advertised and accepted. `push eax`, `pop eax`, `push r8d` and `pop r8d`
-are rejected with `E_SYNTAX`; do not widen them silently. XCHG forms must also be selected
-from the live `instructions.exchange` matrix, never inferred from generic x86 knowledge.
+For RUASM 1.12.10, PUSH/POP register forms are exactly r16 and r64; r32 forms such as
+`push eax`, `pop eax`, `push r8d` and `pop r8d` are rejected with `E_SYNTAX`. Memory forms
+are a separate, explicitly advertised qword contract: `push [mem64]` and `pop [mem64]`.
+Do not infer widths from generic x86 knowledge. Select XCHG forms from the live
+`instructions.exchange` matrix.
 
 ## 3. Diagnostics are stable and machine-parseable
 
