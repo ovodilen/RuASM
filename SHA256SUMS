@@ -1,5 +1,5 @@
 11b85f85838b9d3f99707ba3a74c1627aa7918b0bebbfe44a948f85ff907c1b9 ./.gitattributes
-8f65a7212860fb1b1df80eb4c89bebfe371f34c66dfab2a236a8a0e66ec0cfa7  ./.github/workflows/verify-package.yml
+8f65a7212860fb1b1df80eb4c89bebfe371f34c66dfab2a236a8a0e66ec0cfa7 ./.github/workflows/verify-package.yml
 a680f477006c624f9e788b7d9d8f3c4aa35e9ea21e7ac06c5862be6eb96928ab ./.gitignore
 a66547b984b97dbb9d4265c3fe52daaf84815a2052690c21173e6cf6375da83c ./AGENTS.md
 79363d1327dee23e45a2f0f4c647ce7a4ae9a1ee42894d5d35ec163166197d8e ./LICENSE
@@ -18,7 +18,7 @@ a252f6ab18deceac32c68716fcf9e48b362b4cbd134af6d5c23e990ca12c1843 ./docs/AI-VIBEC
 99c9cba30f1791490666d1c04af0c670d3582d4a7b8bd5f6963c7d947affcdf1 ./scripts/rebuild-linux.sh
 cd2f009a4c67c4e5d27661d0b788150cc8e910f684e493586a5a43496039df20 ./scripts/rebuild-windows-cross.sh
 c08e2f4065d2ebbefe75b4f58a0ea159c256ad8b058d011daf8f9ee08239778a ./scripts/update-checksums.sh
-c5976c6ea04355b803e21acfa1f6b016e6a800322b840c661a1d6180ad950777  ./scripts/verify-package.sh
+c5976c6ea04355b803e21acfa1f6b016e6a800322b840c661a1d6180ad950777 ./scripts/verify-package.sh
 b958df27407e98086aa1a726c79898528ea5087bfc7628cd62f1148e6b0aa10b ./spec/RUASM-LANGUAGE-SPEC-0.39.md
 3a801e7c429526a71c93c6d45fa4db42b0e6977c901cbe7ccff3a7a1f7ed84f9 ./spec/SEMANTICS-0.35.md
 4d0afbeca10a51e9fae0340637d57aa99f4a7c2ed33d91d0f0b369dea6de5ec9 ./spec/contracts/ruasm-diagnostic-v1.schema.json
@@ -45,4 +45,4 @@ d314d4a4b5a3c31535bf35eeb1d48aa3add8cfe0edf7394e39ab886e2a40db77 ./tests/indirec
 e6a4c6d39f73d5533906e706b4817cc06e3ba52e5dc9a2a253a581200a6dc78f ./tests/isa-stack-r16.expected.bin
 03f18dc60b52dfc6e7957fdbeff508d1b55b1e527e7d8b0a9f33659892abeba5 ./tests/stack-memory-v1.asm
 063c28c4cf2fd49dfdcf02c178e5a8f061cadfa7f30f8fc883c8790624ee2f23 ./tests/stack-memory-v1.expected.bin
-5cdaf93bad33db36c79d641d0a78c79e49545c4a5938b6f7082833ec5ad3c314  ./tools/compose-sources.sh
+5cdaf93bad33db36c79d641d0a78c79e49545c4a5938b6f7082833ec5ad3c314 ./tools/compose-sources.sh
