@@ -17,7 +17,7 @@ b9814c01ae928a098dc48fe624b43280c22ddbf351bca02e1b069182e299279e ./docs/AI-VIBEC
 99c9cba30f1791490666d1c04af0c670d3582d4a7b8bd5f6963c7d947affcdf1 ./scripts/rebuild-linux.sh
 cd2f009a4c67c4e5d27661d0b788150cc8e910f684e493586a5a43496039df20 ./scripts/rebuild-windows-cross.sh
 c08e2f4065d2ebbefe75b4f58a0ea159c256ad8b058d011daf8f9ee08239778a ./scripts/update-checksums.sh
-86fa1185fdf4dfa68f62795ff473d379e75cfb064c6684d5458dada9ac8a3914 ./scripts/verify-package.sh
+1098603515ac10190524e9a2caf3035ca23fb15aadbe73e1e8dc2bac1c374d52 ./scripts/verify-package.sh
 b958df27407e98086aa1a726c79898528ea5087bfc7628cd62f1148e6b0aa10b ./spec/RUASM-LANGUAGE-SPEC-0.39.md
 3a801e7c429526a71c93c6d45fa4db42b0e6977c901cbe7ccff3a7a1f7ed84f9 ./spec/SEMANTICS-0.35.md
 4d0afbeca10a51e9fae0340637d57aa99f4a7c2ed33d91d0f0b369dea6de5ec9 ./spec/contracts/ruasm-diagnostic-v1.schema.json
