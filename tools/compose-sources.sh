@@ -4,9 +4,12 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 CHECK_ONLY=0
-case "${1:-}" in
-  "") ;;
-  --check) CHECK_ONLY=1 ;;
+case "$#" in
+  0) ;;
+  1)
+    [ "$1" = "--check" ] || { echo "usage: $0 [--check]" >&2; exit 2; }
+    CHECK_ONLY=1
+    ;;
   *) echo "usage: $0 [--check]" >&2; exit 2 ;;
 esac
 compose() {
