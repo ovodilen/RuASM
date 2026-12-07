@@ -1,0 +1,27 @@
+name: RUASM public package verification
+
+on:
+  push:
+    branches:
+      - main
+      - "codex/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify source composition, compiler fixtures and checksums
+        shell: bash
+        run: |
+          chmod +x ./bin/linux-x86_64/ruasm ./scripts/verify-package.sh ./tools/compose-sources.sh
+          ./scripts/verify-package.sh

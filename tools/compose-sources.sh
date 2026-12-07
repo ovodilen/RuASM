@@ -3,6 +3,15 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
+CHECK_ONLY=0
+case "$#" in
+  0) ;;
+  1)
+    [ "$1" = "--check" ] || { echo "usage: $0 [--check]" >&2; exit 2; }
+    CHECK_ONLY=1
+    ;;
+  *) echo "usage: $0 [--check]" >&2; exit 2 ;;
+esac
 compose() {
   prefix=$1 suffix=$2 output=$3
   tmp="$output.compose.tmp"
@@ -36,9 +45,23 @@ compose() {
     {flush_db(); print}
     END {flush_db()}
   ' "$tmp.compact" > "$tmp.merged"
-  mv -f "$tmp.merged" "$output"
-  rm -f "$tmp" "$tmp.compact"
+  mv -f "$tmp.merged" "$tmp"
+  rm -f "$tmp.compact"
+  if [ "$CHECK_ONLY" -eq 1 ]; then
+    if ! cmp -s "$tmp" "$output"; then
+      echo "ERROR: generated source is stale: $output" >&2
+      rm -f "$tmp"
+      return 1
+    fi
+    rm -f "$tmp"
+  else
+    mv -f "$tmp" "$output"
+  fi
 }
 compose src/platform/linux/ruasm-prefix.asm src/platform/linux/ruasm-suffix.asm src/generated/linux/ruasm.asm
 compose src/platform/windows/ruasm-prefix.asm src/platform/windows/ruasm-suffix.asm src/generated/windows/ruasm-windows.asm
-printf 'PASS: public Linux and Windows generated sources composed from shared core\n'
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  printf 'PASS: public Linux and Windows generated sources match shared core and platform fragments\n'
+else
+  printf 'PASS: public Linux and Windows generated sources composed from shared core\n'
+fi
