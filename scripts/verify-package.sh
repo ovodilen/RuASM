@@ -2,7 +2,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-./scripts/test-compose-sources.sh
+sh ./scripts/test-compose-sources.sh
 ./tools/compose-sources.sh --check
 compiler=./bin/linux-x86_64/ruasm
 tmp=$(mktemp -d)
