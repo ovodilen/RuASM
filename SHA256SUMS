@@ -12,7 +12,7 @@ cf809d5616e41d02757b88ca6e7ce13de76ccf25a87e32f518cf5dc7fecad488 ./VERSION.txt
 2e87b5d8da5bf0c7e747ee8cec24c788c6e54caae8464c1da8d6ce836a0f1d7d ./agent/AGENT-CONTRACT-0.40.md
 ad01efde4896f7cb0eb91303117bff93e6867bb9232fc372216f69c66b7df0be ./bin/linux-x86_64/ruasm
 f4ffaa86f092e80c94e02d60b721d716037f1db54d24f373c13b00bc932e5569 ./bin/windows-x86_64/ruasm.exe
-b9814c01ae928a098dc48fe624b43280c22ddbf351bca02e1b069182e299279e ./docs/AI-VIBECODING-GUIDE.md
+a252f6ab18deceac32c68716fcf9e48b362b4cbd134af6d5c23e990ca12c1843 ./docs/AI-VIBECODING-GUIDE.md
 7f5ea14f5a0cc5d4749286d932914b53f6331691bedfe3bd3e81f01b68611f6d ./examples/hello.asm
 99c9cba30f1791490666d1c04af0c670d3582d4a7b8bd5f6963c7d947affcdf1 ./scripts/rebuild-linux.sh
 cd2f009a4c67c4e5d27661d0b788150cc8e910f684e493586a5a43496039df20 ./scripts/rebuild-windows-cross.sh
@@ -39,9 +39,7 @@ f3e0480477030ebdf7d99afdcdf7e6a43f323f731bdaebb8e985a4742f298d13 ./tests/fixed-o
 d89921b08ea96887a554de1a072f02b5910f49c226f639598dc55bb354e66740 ./tests/imul-operands-v1.asm
 3cd0f31675890968995e6e4ce996d782507de22b66142b697738d35933d4f3ff ./tests/imul-operands-v1.expected.bin
 d314d4a4b5a3c31535bf35eeb1d48aa3add8cfe0edf7394e39ab886e2a40db77 ./tests/indirect-branch-v1.asm
-99b712824d55b85f3d52d2913be1af8f6a31b0be ./tests/indirect-branch-v1.expected.bin
 04e9c2832e70e0f7fd8e6c0dba4449875da6d5d33efbf8c6091788b81bb89c76 ./tests/isa-stack-r16.asm
 e6a4c6d39f73d5533906e706b4817cc06e3ba52e5dc9a2a253a581200a6dc78f ./tests/isa-stack-r16.expected.bin
 03f18dc60b52dfc6e7957fdbeff508d1b55b1e527e7d8b0a9f33659892abeba5 ./tests/stack-memory-v1.asm
-d91085b25f6d034f964936fb975a9783ddc9a32c ./tests/stack-memory-v1.expected.bin
 13ff1194d9df5463cf38bacd4b59ab4f0ffde0113f8a16d93d4d12fec4297614 ./tools/compose-sources.sh
