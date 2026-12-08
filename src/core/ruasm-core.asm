@@ -113,10 +113,10 @@ cmp rax,1
 je classify_statement_unknown
 mov rsi,token_buffer+IMAGE_VA
 db 15,182,6,72,131,224,127
-mov rdx,isa_table+IMAGE_VA+984
+mov rdx,isa_table+IMAGE_VA+1032
 add rdx,rax
 db 15,182,2
-mov rbx,isa_table+IMAGE_VA+1112
+mov rbx,isa_table+IMAGE_VA+1160
 add rbx,rax
 classify_statement_isa_loop:
 db 68,15,182,27
@@ -270,10 +270,10 @@ jmp isa_dispatch_found
 isa_lookup:
 mov rsi,token_buffer+IMAGE_VA
 db 15,182,6,72,131,224,127
-mov rdx,isa_table+IMAGE_VA+984
+mov rdx,isa_table+IMAGE_VA+1032
 add rdx,rax
 db 15,182,2
-mov rbx,isa_table+IMAGE_VA+1112
+mov rbx,isa_table+IMAGE_VA+1160
 add rbx,rax
 isa_dispatch_loop:
 db 68,15,182,27
@@ -331,7 +331,7 @@ jmp isa_lookup_fixed_advance
 isa_lookup_fixed_next:
 add rbx,1
 add rcx,1
-cmp rcx,55
+cmp rcx,61
 jne isa_lookup_fixed_loop
 xor rax,rax
 ret
@@ -463,7 +463,122 @@ cmp rax,41
 je handle_bitops
 cmp rax,42
 je handle_ret
+cmp rax,43
+je handle_in
+cmp rax,44
+je handle_out
 jmp handle_equ
+handle_in:
+ xor rax,rax
+ mov rbx,op_misc+IMAGE_VA
+ mov [rbx+104],rax
+ jmp handle_inout
+handle_out:
+ mov rax,1
+ mov rbx,op_misc+IMAGE_VA
+ mov [rbx+104],rax
+handle_inout:
+ call parse_two
+ mov rbx,op_misc+IMAGE_VA
+ mov rax,[rbx+104]
+ cmp rax,0
+ jne handle_inout_out
+ mov rbx,op1+IMAGE_VA
+ mov rdx,op2+IMAGE_VA
+ jmp handle_inout_validate
+handle_inout_out:
+ mov rbx,op2+IMAGE_VA
+ mov rdx,op1+IMAGE_VA
+handle_inout_validate:
+ mov rax,[rbx]
+ cmp rax,2
+ je handle_inout_width8
+ cmp rax,6
+ je handle_inout_width16
+ cmp rax,5
+ je handle_inout_width32
+ jmp syntax_error
+handle_inout_width8:
+ mov r10,1
+ jmp handle_inout_register_code
+handle_inout_width16:
+ mov r10,2
+ jmp handle_inout_register_code
+handle_inout_width32:
+ mov r10,4
+handle_inout_register_code:
+ mov rax,[rbx+8]
+ cmp rax,0
+ jne syntax_error
+ mov rax,[rdx]
+ cmp rax,4
+ je handle_inout_immediate_port
+ cmp rax,6
+ jne syntax_error
+ mov rax,[rdx+8]
+ cmp rax,2
+ jne syntax_error
+ xor rcx,rcx
+ xor r11,r11
+ jmp handle_inout_emit
+handle_inout_immediate_port:
+ mov rax,[rdx+16]
+ cmp rax,255
+ ja range_error
+ mov r11,rax
+ mov rcx,1
+handle_inout_emit:
+ cmp r10,2
+ jne handle_inout_opcode
+ mov rax,0x66
+ call emit_byte
+handle_inout_opcode:
+ mov rbx,op_misc+IMAGE_VA
+ mov rax,[rbx+104]
+ cmp rax,0
+ jne handle_out_opcode
+ cmp rcx,1
+ je handle_in_imm_opcode
+ cmp r10,1
+ je handle_in_dx8
+ mov rax,0xed
+ jmp handle_inout_emit_opcode
+handle_in_dx8:
+ mov rax,0xec
+ jmp handle_inout_emit_opcode
+handle_in_imm_opcode:
+ cmp r10,1
+ je handle_in_imm8
+ mov rax,0xe5
+ jmp handle_inout_emit_opcode
+handle_in_imm8:
+ mov rax,0xe4
+ jmp handle_inout_emit_opcode
+handle_out_opcode:
+ cmp rcx,1
+ je handle_out_imm_opcode
+ cmp r10,1
+ je handle_out_dx8
+ mov rax,0xef
+ jmp handle_inout_emit_opcode
+handle_out_dx8:
+ mov rax,0xee
+ jmp handle_inout_emit_opcode
+handle_out_imm_opcode:
+ cmp r10,1
+ je handle_out_imm8
+ mov rax,0xe7
+ jmp handle_inout_emit_opcode
+handle_out_imm8:
+ mov rax,0xe6
+handle_inout_emit_opcode:
+ call emit_byte
+ cmp rcx,1
+ jne handle_inout_done
+ mov rax,r11
+ call emit_byte
+handle_inout_done:
+ ret
 handle_setcc:
 call parse_one
 mov rbx,op1+IMAGE_VA
@@ -623,49 +738,22 @@ mov rsi,r8
 call skip_separators
 db 15,182,22
 cmp rdx,91
-je handle_indirect_memory
+je handle_indirect_parse
 call read_reg
 cmp rax,0-1
 je handle_indirect_none
 cmp rax,16
 jae syntax_error
-mov r9,rax
-call skip_spaces
-db 15,182,22
-cmp rdx,0
-je handle_indirect_reg_ok
-cmp rdx,59
-jne syntax_error
-handle_indirect_reg_ok:
-cmp r9,8
-jb handle_indirect_reg_rex
-mov rax,0x41
-call emit_byte
-handle_indirect_reg_rex:
-mov rax,0xff
-call emit_byte
-mov rax,r9
-db 72,131,224,7
-mov rbx,op_misc+IMAGE_VA
-mov rcx,[rbx+120]
-db 72,193,225,3
-add rax,rcx
-add rax,0xc0
-call emit_byte
-mov rax,1
-ret
-handle_indirect_memory:
+handle_indirect_parse:
+mov rsi,r8
+call skip_separators
 call parse_one
-mov rbx,op1+IMAGE_VA
-mov rax,[rbx]
-cmp rax,3
-jne syntax_error
-mov rdx,op_misc+IMAGE_VA
-mov r9,[rdx+120]
+mov rbx,op_misc+IMAGE_VA
+mov r9,[rbx+120]
 mov rbx,op1+IMAGE_VA
 xor r10,r10
 mov r15,0xff
-call emit_mem
+call emit_rm
 mov rax,1
 ret
 handle_indirect_none:
@@ -2170,45 +2258,7 @@ muldiv_three_full:
 mov r15,0x69
 muldiv_three_encode:
 mov rbx,op2+IMAGE_VA
-mov rax,[rbx]
-cmp rax,3
-je muldiv_three_memory
-mov r11,[rbx+8]
-cmp r10,2
-jne muldiv_three_register_rex
-mov rax,0x66
-call emit_byte
-muldiv_three_register_rex:
-mov rax,0x40
-cmp r10,8
-jne muldiv_three_register_rex_r
-add rax,8
-muldiv_three_register_rex_r:
-cmp r9,8
-jb muldiv_three_register_rex_b
-add rax,4
-muldiv_three_register_rex_b:
-cmp r11,8
-jb muldiv_three_register_rex_emit
-add rax,1
-muldiv_three_register_rex_emit:
-cmp rax,0x40
-je muldiv_three_register_opcode
-call emit_byte
-muldiv_three_register_opcode:
-mov rax,r15
-call emit_byte
-mov rax,r9
-db 72,131,224,7
-db 72,193,224,3
-mov rcx,r11
-db 72,131,225,7
-add rax,rcx
-add rax,0xc0
-call emit_byte
-jmp muldiv_three_emit_immediate
-muldiv_three_memory:
-call emit_mem
+call emit_rm
 muldiv_three_emit_immediate:
 mov rbx,op3+IMAGE_VA
 mov rbx,[rbx+16]
@@ -2245,59 +2295,8 @@ mov r10,2
 muldiv_two_width:
 mov r9,[rbx+8]
 mov rbx,op2+IMAGE_VA
-mov rax,[rbx]
-cmp rax,3
-je muldiv_two_mem
-mov rdx,op1+IMAGE_VA
-mov rcx,[rdx]
-mov rdx,[rbx]
-cmp rdx,rcx
-jne syntax_error
-jmp muldiv_two_rr
-muldiv_two_rr:
-mov rdx,op_misc+IMAGE_VA
-mov [rdx+80],r10
-mov r10,[rbx+8]
-mov r11,0x40
-mov rax,[rdx+80]
-cmp rax,8
-jne muldiv_two_rr_no_w
-add r11,8
-muldiv_two_rr_no_w:
-cmp r9,8
-jb muldiv_two_rr_no_r
-add r11,4
-muldiv_two_rr_no_r:
-cmp r10,8
-jb muldiv_two_rr_no_b
-add r11,1
-muldiv_two_rr_no_b:
-cmp rax,2
-jne muldiv_two_rr_rex
-mov rax,0x66
-call emit_byte
-muldiv_two_rr_rex:
-cmp r11,0x40
-je muldiv_two_rr_opcode
-mov rax,r11
-call emit_byte
-muldiv_two_rr_opcode:
-mov rax,0x0f
-call emit_byte
-mov rax,0xaf
-call emit_byte
-mov rax,r9
-db 72,131,224,7
-db 72,193,224,3
-mov rcx,r10
-db 72,131,225,7
-add rax,rcx
-add rax,0xc0
-call emit_byte
-ret
-muldiv_two_mem:
 mov r15,0x1af
-jmp emit_mem
+jmp emit_rm
 handle_rol:
 mov rax,0
 jmp handle_shift
@@ -4840,6 +4839,73 @@ mov rbx,rdx
 mov r11,4
 call emit_le
 ret
+; Shared ModR/M r/m encoder.
+; RBX: typed source operand; R9: ModR/M.reg field; R10: width bytes
+; (0 means default 64-bit); R15: opcode (0x100 prefix encodes 0F xx).
+; Memory operands share emit_mem; register operands share width/REX/opcode policy.
+emit_rm:
+mov rax,[rbx]
+cmp rax,3
+je emit_rm_memory
+mov rdx,1
+cmp r10,0
+je emit_rm_validate_width
+cmp r10,8
+je emit_rm_validate_width
+mov rdx,5
+cmp r10,4
+je emit_rm_validate_width
+mov rdx,6
+cmp r10,2
+jne syntax_error
+emit_rm_validate_width:
+cmp rax,rdx
+jne syntax_error
+cmp r10,2
+jne emit_rm_rex_start
+mov rax,0x66
+call emit_byte
+emit_rm_rex_start:
+mov r11,0x40
+cmp r10,8
+jne emit_rm_rex_reg
+add r11,8
+emit_rm_rex_reg:
+cmp r9,8
+jb emit_rm_rex_rm
+add r11,4
+emit_rm_rex_rm:
+mov rax,[rbx+8]
+cmp rax,8
+jb emit_rm_rex_ready
+add r11,1
+emit_rm_rex_ready:
+cmp r11,0x40
+je emit_rm_opcode
+mov rax,r11
+call emit_byte
+emit_rm_opcode:
+mov rax,r15
+db 72,37,0,1,0,0
+cmp rax,0
+je emit_rm_opcode_byte
+mov rax,0x0f
+call emit_byte
+sub r15,0x100
+emit_rm_opcode_byte:
+mov rax,r15
+call emit_byte
+mov rax,r9
+db 72,131,224,7,72,193,224,3
+mov rcx,[rbx+8]
+db 72,131,225,7
+add rax,rcx
+add rax,0xc0
+call emit_byte
+ret
+emit_rm_memory:
+jmp emit_mem
+
 handle_test:
 db 15,182,67,4
 mov rdx,op_misc+IMAGE_VA
@@ -6201,17 +6267,23 @@ db 0,27,1,2,0x0f,0x09,1,1
   db ((lit_fixed_opcodes-lit_db+1+288)&255),27,1,1,0x98,0x00,(((lit_fixed_opcodes-lit_db+1+288)>>8)&255),0 ; cwde
   db ((lit_fixed_opcodes-lit_db+1+293)&255),27,1,2,0x66,0x99,(((lit_fixed_opcodes-lit_db+1+293)>>8)&255),0 ; cwd
   db ((lit_fixed_opcodes-lit_db+1+297)&255),27,1,1,0x9b,0x00,(((lit_fixed_opcodes-lit_db+1+297)>>8)&255),0 ; wait
+db ((lit_fixed_opcodes-lit_db+1+302)&255),43,2,0,0,0,(((lit_fixed_opcodes-lit_db+1+302)>>8)&255),0
+db ((lit_fixed_opcodes-lit_db+1+305)&255),44,2,0,0,0,(((lit_fixed_opcodes-lit_db+1+305)>>8)&255),0
+db ((lit_fixed_opcodes-lit_db+1+309)&255),38,6,2,246,7,(((lit_fixed_opcodes-lit_db+1+309)>>8)&255),6
+db ((lit_fixed_opcodes-lit_db+1+314)&255),38,6,2,246,5,(((lit_fixed_opcodes-lit_db+1+314)>>8)&255),6
+db ((lit_fixed_opcodes-lit_db+1+319)&255),23,0,0,0,0,(((lit_fixed_opcodes-lit_db+1+319)>>8)&255),0
+db ((lit_fixed_opcodes-lit_db+1+323)&255),39,3,2,9,1,(((lit_fixed_opcodes-lit_db+1+323)>>8)&255),3
 db 0,0,0,0,0,0,0,0
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
 db 93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
-db 93,0,4,10,13,20,21,22,23,24,28,48,49,51,56,60,62,69,70,76,83,85,86,87
-db 88,91,92,93,93,93,93,93,8,33,34,255,52,59,60,61,62,255,11,13,255,0,1,2
-db 3,42,57,255,255,255,255,255,41,56,58,255,12,14,15,16,17,18,19,20,21,22,23,24
-db 25,26,27,28,29,30,31,255,255,37,255,7,53,54,55,255,4,43,44,255,32,255,39,40
-db 63,64,65,66,255,255,5,48,49,50,51,255,6,9,35,45,46,47,255,36,255,255,255,255
-db 10,38,255,255,255,255
+db 93,0,4,10,13,20,21,22,23,3,28,48,49,51,56,3,62,69,70,76,83,85,86,87
+db 88,91,92,93,93,93,93,93
+db 8,33,34,255,52,59,60,61,62,255,11,13,255,0,1,2,3,42,57,255,255,255,255,255
+db 41,56,58,255,12,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,255
+db 255,37,255,7,53,54,55,255,4,43,44,255,32,255,39,40,63,64,65,66,255,255,5,48
+db 49,50,51,255,6,9,35,45,46,47,255,36,255,255,255,255,10,38,255,255,255,255
 condition_suffix_table:
 db 111,0,0,110,111,1,98,0,2,97,101,3,101,0,4,110,101,5,98,101,6,97,0,7,115,0,8,110,115,9,112,0,10,110,112,11,108,0,12,103,101,13,108,101,14,103,0,15,122,0,4,110,122,5
 condition_suffix_table_end:
@@ -6221,7 +6293,7 @@ lit_equ:
 db 101,113,117,0
 lit_fixed_opcodes:
 fixed_opcode_names:
- db 99,108,99,0,115,116,99,0,99,109,99,0,99,108,100,0,115,116,100,0,99,108,105,0,115,116,105,0,104,108,116,0,105,110,116,51,0,105,110,116,49,0,108,101,97,118,101,0,114,101,116,102,0,112,117,115,104,102,113,0,112,111,112,102,113,0,115,97,104,102,0,108,97,104,102,0,99,100,113,101,0,99,113,111,0,99,112,117,105,100,0,114,100,116,115,99,0,114,100,109,115,114,0,119,114,109,115,114,0,114,100,112,109,99,0,117,100,50,0,101,109,109,115,0,115,121,115,101,110,116,101,114,0,115,121,115,101,120,105,116,0,99,108,116,115,0,105,110,118,100,0,119,98,105,110,118,100,0,120,108,97,116,98,0,109,111,118,115,98,0,109,111,118,115,119,0,109,111,118,115,100,0,109,111,118,115,113,0,99,109,112,115,98,0,99,109,112,115,119,0,99,109,112,115,100,0,99,109,112,115,113,0,115,99,97,115,98,0,115,99,97,115,119,0,115,99,97,115,100,0,115,99,97,115,113,0,115,116,111,115,98,0,115,116,111,115,119,0,115,116,111,115,100,0,115,116,111,115,113,0,108,111,100,115,98,0,108,111,100,115,119,0,108,111,100,115,100,0,108,111,100,115,113,0,99,98,119,0,99,119,100,101,0,99,119,100,0,119,97,105,116,0
+db 99,108,99,0,115,116,99,0,99,109,99,0,99,108,100,0,115,116,100,0,99,108,105,0,115,116,105,0,104,108,116,0,105,110,116,51,0,105,110,116,49,0,108,101,97,118,101,0,114,101,116,102,0,112,117,115,104,102,113,0,112,111,112,102,113,0,115,97,104,102,0,108,97,104,102,0,99,100,113,101,0,99,113,111,0,99,112,117,105,100,0,114,100,116,115,99,0,114,100,109,115,114,0,119,114,109,115,114,0,114,100,112,109,99,0,117,100,50,0,101,109,109,115,0,115,121,115,101,110,116,101,114,0,115,121,115,101,120,105,116,0,99,108,116,115,0,105,110,118,100,0,119,98,105,110,118,100,0,120,108,97,116,98,0,109,111,118,115,98,0,109,111,118,115,119,0,109,111,118,115,100,0,109,111,118,115,113,0,99,109,112,115,98,0,99,109,112,115,119,0,99,109,112,115,100,0,99,109,112,115,113,0,115,99,97,115,98,0,115,99,97,115,119,0,115,99,97,115,100,0,115,99,97,115,113,0,115,116,111,115,98,0,115,116,111,115,119,0,115,116,111,115,100,0,115,116,111,115,113,0,108,111,100,115,98,0,108,111,100,115,119,0,108,111,100,115,100,0,108,111,100,115,113,0,99,98,119,0,99,119,100,101,0,99,119,100,0,119,97,105,116,0, 105, 110, 0, 111, 117, 116, 0, 105, 100, 105, 118, 0, 105, 109, 117, 108, 0, 105, 110, 99, 0, 111, 114, 0
 
 reg_table:
 db 114,97,120,0,0,0,0,0,114,99,120,0,0,0,0,0,114,100,120,0,0,0,0,0,114,98,120,0,0,0,0,0,114,115,112,0,0,0,0,0,114,98,112,0,0,0,0,0,114,115,105,0,0,0,0,0,114,100,105,0,0,0,0,0,114,56,0,0,0,0,0,0,114,57,0,0,0,0,0,0,114,49,48,0,0,0,0,0,114,49,49,0,0,0,0,0,114,49,50,0,0,0,0,0,114,49,51,0,0,0,0,0,114,49,52,0,0,0,0,0,114,49,53,0,0,0,0,0,97,108,0,0,0,0,0,0,99,108,0,0,0,0,0,0,100,108,0,0,0,0,0,0,98,108,0,0,0,0,0,0,115,112,108,0,0,0,0,0,98,112,108,0,0,0,0,0,115,105,108,0,0,0,0,0,100,105,108,0,0,0,0,0,114,56,98,0,0,0,0,0,114,57,98,0,0,0,0,0,114,49,48,98,0,0,0,0,114,49,49,98,0,0,0,0,114,49,50,98,0,0,0,0,114,49,51,98,0,0,0,0,114,49,52,98,0,0,0,0,114,49,53,98,0,0,0,0,101,97,120,0,0,0,0,0,101,99,120,0,0,0,0,0,101,100,120,0,0,0,0,0,101,98,120,0,0,0,0,0,101,115,112,0,0,0,0,0,101,98,112,0,0,0,0,0,101,115,105,0,0,0,0,0,101,100,105,0,0,0,0,0,114,56,100,0,0,0,0,0,114,57,100,0,0,0,0,0,114,49,48,100,0,0,0,0,114,49,49,100,0,0,0,0,114,49,50,100,0,0,0,0,114,49,51,100,0,0,0,0,114,49,52,100,0,0,0,0,114,49,53,100,0,0,0,0,97,120,0,0,0,0,0,0,99,120,0,0,0,0,0,0,100,120,0,0,0,0,0,0,98,120,0,0,0,0,0,0,115,112,0,0,0,0,0,0,98,112,0,0,0,0,0,0,115,105,0,0,0,0,0,0,100,105,0,0,0,0,0,0,114,56,119,0,0,0,0,0,114,57,119,0,0,0,0,0,114,49,48,119,0,0,0,0,114,49,49,119,0,0,0,0,114,49,50,119,0,0,0,0,114,49,51,119,0,0,0,0,114,49,52,119,0,0,0,0,114,49,53,119,0,0,0,0
