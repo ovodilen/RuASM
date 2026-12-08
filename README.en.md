@@ -1,7 +1,7 @@
 # RUASM — Russian assembler language and compiler
 
 **Version:** 1.12.10 · **Target:** x86-64 · **Output:** flat-binary · **License:** MIT  
-**Status:** engineering candidate with Linux validation and recipient-run native Windows qualification; full FASM parity and complete x86-64 coverage are not claimed.
+**Status:** engineering candidate with Linux validation and recipient-run native Windows qualification; full FASM parity and complete x86-64 coverage are not claimed. The checked-in public binaries still need rebuilding from the synchronized schema-v40 source; the update remains draft until then.
 
 RUASM is an independently implemented native assembler language and self-hosting compiler. It is designed as a predictable low-level language with versioned grammar and semantics, a machine-readable capability contract, stable diagnostic codes, and exact encoding fixtures. The goal is to reduce errors and repair cycles in systems programming, including AI-agent workflows. An agent productivity advantage remains a hypothesis to be measured, not an established comparative result.
 
