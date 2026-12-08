@@ -4,7 +4,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 sh ./scripts/test-compose-sources.sh
 ./tools/compose-sources.sh --check
-compiler=./bin/linux-x86_64/ruasm
+compiler=${RUASM_COMPILER:-./bin/linux-x86_64/ruasm}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 "$compiler" --version=json > "$tmp/version.json"
