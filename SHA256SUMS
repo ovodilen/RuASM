@@ -1,5 +1,5 @@
 11b85f85838b9d3f99707ba3a74c1627aa7918b0bebbfe44a948f85ff907c1b9 ./.gitattributes
-5b2f6bc734a5102a0848ab1524015349341a54f675a0cc05b83c6f67283a6022 ./.github/workflows/verify-package.yml
+8dc9ddcf52976bdcf49564383b34ccc72036ca52672994f4e550c11ea06f82c3 ./.github/workflows/verify-package.yml
 a680f477006c624f9e788b7d9d8f3c4aa35e9ea21e7ac06c5862be6eb96928ab ./.gitignore
 5ec97987ba620c19ae8c986a046817868fe294102a47243f9dadf9930f798f0f ./agent/AGENT-CONTRACT-0.40.md
 f911763daee5234fee19674422c268a95c9af4d753651bbd34d92dd146f4a47c ./agent/schemas/ruasm-features-v40.schema.json
