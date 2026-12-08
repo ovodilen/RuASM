@@ -24,4 +24,8 @@ jobs:
         shell: bash
         run: |
           chmod +x ./bin/linux-x86_64/ruasm ./scripts/verify-package.sh ./tools/compose-sources.sh
-          ./scripts/verify-package.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          ./bin/linux-x86_64/ruasm src/generated/linux/ruasm.asm -o "$tmp/ruasm" --quiet
+          chmod +x "$tmp/ruasm"
+          RUASM_COMPILER="$tmp/ruasm" ./scripts/verify-package.sh
