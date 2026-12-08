@@ -33,7 +33,7 @@ for source in examples/*.asm tests/fixed-opcodes-v1.asm tests/isa-stack-r16.asm 
 done
 while IFS= read -r form; do
   [ -n "$form" ] || continue
-  printf '%s\\n' "$form" > "$tmp/io-invalid.asm"
+  printf '%s\n' "$form" > "$tmp/io-invalid.asm"
   printf 'KEEP' > "$tmp/io-keep.bin"
   if "$compiler" "$tmp/io-invalid.asm" -o "$tmp/io-keep.bin" --quiet >/dev/null 2>&1; then
     echo "FAIL: invalid IN/OUT form was accepted: $form" >&2
