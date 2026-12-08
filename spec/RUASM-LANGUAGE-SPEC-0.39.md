@@ -5,7 +5,7 @@
 **Target mode:** x86-64, flat binary  
 **Status:** normative description of the implemented source subset; not a complete x86-64 assembler specification.
 
-**Canonical grammar:** `spec/grammar-0.29.ebnf` is the canonical EBNF for this release. It records the two-operand `IMUL` register/memory production and adds the three-operand immediate production; the remaining accepted forms are specified in this document and in the executable feature schema v39.
+**Canonical grammar:** `spec/grammar-0.29.ebnf` is the canonical EBNF for this release. It records the two-operand `IMUL` register/memory production and adds the three-operand immediate production; the remaining accepted forms are specified in this document and in the executable feature schema v40.
 
 This document is intentionally narrower than the long-term RUASM design. A construct is *implemented* only when the current compiler accepts it, emits defined output, and has a regression test. Proposed procedures, macros, modules, sections, ABI declarations, object files and linker directives are not part of this language version.
 
@@ -197,6 +197,8 @@ The following table is the currently supported instruction subset; it is not a s
 |---|---|
 | `nop`, `syscall` | no operands |
 | `ret` | no operand (`C3`) or one `imm16` (`C2 iw`) |
+| `in` | `al/ax/eax,imm8` or `al/ax/eax,dx` |
+| `out` | `imm8,al/ax/eax` or `dx,al/ax/eax` |
 | `mov` | `r64,r64`; `r8,r8`; `r64,imm`; `r8,imm8`; `r16,r16`; `r16,imm16`; `r32,r32`; `r32,imm32`; `r64/r32/r16,[base+index*(scale)+disp]`; `[base+index*(scale)+disp],r64/r32/r16`; the same register/memory pairs with an absolute `[disp32]` address; the previously implemented `r8` immediate and memory forms |
 | `add`, `adc`, `sbb`, `sub`, `and`, `or`, `xor`, `cmp` | `r64,r64`; `r64,imm` (signed imm8/imm32); `r8,r8`; `r8,imm8`; `r32,r32`; `r32,imm32`; `r16,r16`; `r16,imm16` |
 | `test` | `r64,r64`; `r64,imm32`; `r8,r8`; `r8,imm8`; `r32,r32`; `r32,imm32`; `r16,r16`; `r16,imm16` |
@@ -212,6 +214,8 @@ The following table is the currently supported instruction subset; it is not a s
 | `movzx`, `movsx` | `r64,r8` |
 | `jmp`, `je`, `jne`, `jz`, `jnz` | one label target; automatic signed rel8/rel32 |
 | `call` | one label target; signed rel32 |
+
+`in` and `out` implement the 12 base port-I/O forms. The data operand is restricted to AL, AX or EAX; the port operand is either DX or an immediate expression in the unsigned range `0..255`. AX forms use operand-size prefix `66`; EAX forms use the default 32-bit operand size. Encodings are `E4/E5 ib` and `EC/ED` for IN, and `E6/E7 ib` and `EE/EF` for OUT. RAX, other registers, memory operands and out-of-range immediate ports are rejected. Port I/O may fault at runtime when the processor privilege state disallows it; RUASM does not attempt to prove CPL/IOPL permissions.
 
 `je` and `jz` are encoding aliases. `jne` and `jnz` are encoding aliases. Branch instructions take a label name, not a general expression. There are no explicit `short` or `near` qualifiers.
 
