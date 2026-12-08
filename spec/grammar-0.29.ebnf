@@ -15,6 +15,7 @@ dw               = "dw", hspace, expression, { [ hspace ], ",", [ hspace ], expr
 dd               = "dd", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
 dq               = "dq", hspace, expression, { [ hspace ], ",", [ hspace ], expression } ;
 instruction      = no_operand
+                 | io_instruction
                  | ret_instruction
                  | stack_instruction
                  | one_operand
@@ -24,6 +25,10 @@ instruction      = no_operand
                  | imul_two_operand_instruction
                  | imul_three_operand_instruction ;
 stack_instruction = push_instruction | pop_instruction ;
+io_instruction   = "in", hspace, io_accumulator, [ hspace ], ",", [ hspace ], io_port
+                 | "out", hspace, io_port, [ hspace ], ",", [ hspace ], io_accumulator ;
+io_accumulator    = "al" | "ax" | "eax" ;
+io_port           = "dx" | immediate ;
 push_instruction = "push", hspace, (register16 | register64 | memory | immediate) ;
 pop_instruction  = "pop", hspace, (register16 | register64 | memory) ;
 ret_instruction  = "ret", [ hspace, immediate ] ;
@@ -122,6 +127,7 @@ letter           = "a".."z" | "A".."Z" ;
    - Every mnemonic in no_operand has exactly zero operands. This includes fixed/control instructions and the implicit-operand string/conversion instructions; REP/REPE/REPNE prefixes are not in this grammar.
    - RET is the one instruction with an optional operand: no operand encodes C3; one immediate expression must evaluate to 0..65535 and encodes C2 iw in little-endian order. Any other RET operand class is E_SYNTAX; an out-of-range immediate is E_RANGE.
    - In 64-bit mode PUSH accepts r16/r64, a qword memory operand and signed immediate values encodable as imm8 or imm32; POP accepts r16/r64 and a qword memory operand. PUSH/POP r32, size-qualified memory forms and other operand classes are rejected with E_SYNTAX.
+   - IN accepts AL/AX/EAX with an imm8 port expression or DX; OUT accepts the same accumulator widths with imm8 or DX as the port. The immediate port is range-checked to 0..255. R64 and memory forms are not part of this grammar.
    - Each instruction form must match the operand matrix in the spec.
    - Branch targets must resolve to labels, not EQU-only constants.
    - Register/memory widths, immediate ranges, and displacement ranges are checked.
