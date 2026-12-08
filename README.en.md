@@ -23,7 +23,7 @@ RUASM is an independently implemented native assembler language and self-hosting
 
 A mnemonic does not imply support for every architectural variant. The authoritative accepted-form inventory is returned by the running compiler through `--features=json`; the checked-in schema and example document that contract but do not replace querying the actual binary.
 
-Normative documents: [AI-agent contract 0.40](agent/AGENT-CONTRACT-0.40.md), [language specification 0.39](spec/RUASM-LANGUAGE-SPEC-0.39.md), [grammar 0.29](spec/grammar-0.29.ebnf), [semantics 0.35](spec/SEMANTICS-0.35.md), [JSON Schema v39](spec/contracts/ruasm-features-v39.schema.json), and the [AI coding guide](docs/AI-VIBECODING-GUIDE.md).
+Normative documents: [AI-agent contract 0.40](agent/AGENT-CONTRACT-0.40.md), [language specification 0.39](spec/RUASM-LANGUAGE-SPEC-0.39.md), [grammar 0.29](spec/grammar-0.29.ebnf), [semantics 0.35](spec/SEMANTICS-0.35.md), [JSON Schema v40](spec/contracts/ruasm-features-v40.schema.json), and the [AI coding guide](docs/AI-VIBECODING-GUIDE.md).
 
 ## 1.12.10 change: three-operand IMUL
 
