@@ -4,14 +4,14 @@
   "target": "x86_64",
   "output_format": "flat-binary",
   "status": "engineering-candidate",
-  "feature_schema": 39,
+  "feature_schema": 40,
   "grammar": "0.29",
   "language_specification": "0.39",
   "semantics": "0.35",
   "agent_contract": "0.40",
   "metrics": {
-    "instruction_spellings": 150,
-    "operand_patterns": 567,
+    "instruction_spellings": 152,
+    "operand_patterns": 579,
     "declarative_isa_descriptors": 93
   },
   "verification": {
@@ -21,7 +21,10 @@
     "native_windows_self_host_and_tests": "passed-recipient-reported-2026-12-07",
     "fresh_fasm_speed_rss_benchmark": "not-run",
     "altlinux_p11_integrated_gate": "not-run",
-    "patent_freedom_to_operate": "not-assessed"
+    "patent_freedom_to_operate": "not-assessed",
+    "public_source_sync": "schema-v40-and-IN-OUT-source-synced",
+    "linux_prebuilt_binary_v40": "pending-rebuild",
+    "windows_prebuilt_binary_v40": "pending-rebuild"
   },
   "windows_fixed_point": {
     "bytes": 66048,
@@ -33,5 +36,9 @@
     "no complete linker/ABI/SDK",
     "no demonstrated agent productivity advantage",
     "no patent/FTO legal opinion"
+  ],
+  "fixtures": [
+    "tests/io-ports-v1.asm",
+    "tests/io-ports-v1.expected.hex"
   ]
 }
