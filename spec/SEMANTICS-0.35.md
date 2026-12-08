@@ -92,12 +92,16 @@ The following summaries describe the intended architectural operation; exact fla
 | `RET` | Pop the return instruction pointer from the stack and transfer control to it. |
 | `RET imm16` | Pop the return instruction pointer, then add the unsigned 16-bit immediate to RSP. |
 | `SYSCALL` | Execute the processor's SYSCALL instruction; operating-system ABI behavior is outside the assembler language contract. |
+| `IN AL/AX/EAX,port` | Read a byte/word/dword from the I/O port into the accumulator; the port is an imm8 immediate or DX. |
+| `OUT port,AL/AX/EAX` | Write the accumulator byte/word/dword to the I/O port; the port is an imm8 immediate or DX. |
 | `JMP target` | Transfer control unconditionally to the resolved direct target. |
 | `JMP r64` / `JMP [mem64]` | Transfer control unconditionally to the address in the register or loaded from the qword memory operand. |
 | `CALL r64` / `CALL [mem64]` | Push the return address, then transfer control to the address in the register or loaded from the qword memory operand. |
 | `JE` / `JZ` | Transfer when ZF=1. |
 | `JNE` / `JNZ` | Transfer when ZF=0. |
 | `CALL target` | Push the return address and transfer control to the target. |
+
+IN/OUT use the x86-64 port-I/O encodings. The assembler validates only the operand forms and immediate port range; it cannot establish whether the executing privilege level is allowed to access the selected port. A denied operation raises the processor-defined protection fault at runtime.
 
 For `MOV r64, immediate`, RUASM uses the sign-extended `C7 /0 imm32` encoding when the value fits signed 32-bit range; otherwise it uses `B8+rd imm64`. RUASM checks accepted operand forms and encodes the instruction. It does not statically prove that a program obeys an OS ABI, stack discipline, calling convention, memory-safety rule or privilege requirement.
 

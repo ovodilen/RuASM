@@ -24,4 +24,15 @@ jobs:
         shell: bash
         run: |
           chmod +x ./bin/linux-x86_64/ruasm ./scripts/verify-package.sh ./tools/compose-sources.sh
-          ./scripts/verify-package.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          ./bin/linux-x86_64/ruasm src/generated/linux/ruasm.asm -o "$tmp/ruasm" --quiet
+          chmod +x "$tmp/ruasm"
+          ./bin/linux-x86_64/ruasm src/generated/windows/ruasm-windows.asm -o "$tmp/ruasm.exe" --quiet
+          file "$tmp/ruasm.exe" | grep -F "PE32+ executable for MS Windows" >/dev/null
+          pe_offset=$(od -An -tu4 -j 60 -N 4 "$tmp/ruasm.exe" | tr -d " ")
+          pe_signature=$(od -An -tx1 -j "$pe_offset" -N 4 "$tmp/ruasm.exe" | tr -d " \\n")
+          pe_machine=$(od -An -tx1 -j "$((pe_offset + 4))" -N 2 "$tmp/ruasm.exe" | tr -d " \\n")
+          [ "$pe_signature" = "50450000" ]
+          [ "$pe_machine" = "6486" ]
+          RUASM_COMPILER="$tmp/ruasm" ./scripts/verify-package.sh

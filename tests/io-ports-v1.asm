@@ -1,0 +1,12 @@
+in al,0xff
+in ax,0x34
+in eax,0x56
+in al,dx
+in ax,dx
+in eax,dx
+out 0,al
+out 0x9a,ax
+out 0xbc,eax
+out dx,al
+out dx,ax
+out dx,eax

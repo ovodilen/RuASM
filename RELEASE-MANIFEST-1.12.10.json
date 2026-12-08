@@ -4,14 +4,14 @@
   "target": "x86_64",
   "output_format": "flat-binary",
   "status": "engineering-candidate",
-  "feature_schema": 39,
+  "feature_schema": 40,
   "grammar": "0.29",
   "language_specification": "0.39",
   "semantics": "0.35",
   "agent_contract": "0.40",
   "metrics": {
-    "instruction_spellings": 150,
-    "operand_patterns": 567,
+    "instruction_spellings": 152,
+    "operand_patterns": 579,
     "declarative_isa_descriptors": 93
   },
   "verification": {
@@ -21,7 +21,10 @@
     "native_windows_self_host_and_tests": "passed-recipient-reported-2026-12-07",
     "fresh_fasm_speed_rss_benchmark": "not-run",
     "altlinux_p11_integrated_gate": "not-run",
-    "patent_freedom_to_operate": "not-assessed"
+    "patent_freedom_to_operate": "not-assessed",
+    "public_source_sync": "schema-v40-and-IN-OUT-source-synced",
+    "linux_prebuilt_binary_v40": "candidate-built-not-installed",
+    "windows_prebuilt_binary_v40": "candidate-built-not-installed"
   },
   "windows_fixed_point": {
     "bytes": 66048,
@@ -33,5 +36,21 @@
     "no complete linker/ABI/SDK",
     "no demonstrated agent productivity advantage",
     "no patent/FTO legal opinion"
-  ]
+  ],
+  "fixtures": [
+    "tests/io-ports-v1.asm",
+    "tests/io-ports-v1.expected.hex"
+  ],
+  "candidate_binaries": {
+    "source_workflow": "https://github.com/ovodilen/RuASM-development/actions/runs/48044055694",
+    "linux": {
+      "bytes": 62201,
+      "sha256": "f6b7faae4cb81b9c01c99f6892a12fd5c0902a194f5c25c99a9b32715b41b753"
+    },
+    "windows_pe_cross_build": {
+      "bytes": 67072,
+      "sha256": "f46099bd8aca9ec4e1e48883fcbacac3e49dd9e4762c9edc0efdb8dcf2f6ecb1",
+      "static_audit": "passed"
+    }
+  }
 }
